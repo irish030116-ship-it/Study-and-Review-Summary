@@ -14,6 +14,7 @@ use tokio::time::MissedTickBehavior;
 
 use crate::state::{AppState, Shared};
 use crate::turns::CharacterWindow;
+use crate::windows::character;
 
 const LOOK_EVERY: Duration = Duration::from_secs(5);
 
@@ -49,7 +50,8 @@ async fn look(app: AppHandle, state: Shared, now: Moment) {
     let Some(occasion) = state.proactive.observe(&sample, now, &settings.proactive) else {
         return;
     };
-    if state.engine.is_busy() || state.listener.is_active() || state.screen.is_waiting() {
+    let busy = state.engine.is_busy() || state.listener.is_active() || state.screen.is_waiting();
+    if busy || !character::is_visible(&app) {
         return;
     }
     let opening = compose(&state, &settings, &occasion).await;

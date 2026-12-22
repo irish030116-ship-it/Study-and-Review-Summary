@@ -1,10 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { AppInfo } from './generated/AppInfo';
 import type { Bootstrap } from './generated/Bootstrap';
 import type { EndpointInfo } from './generated/EndpointInfo';
 import type { ErrorPayload } from './generated/ErrorPayload';
+import type { HitRegion } from './generated/HitRegion';
 import type { KeyStatus } from './generated/KeyStatus';
 import type { Memory } from './generated/Memory';
 import type { MemoryDraft } from './generated/MemoryDraft';
+import type { MessagePage } from './generated/MessagePage';
 import type { ProactiveStatus } from './generated/ProactiveStatus';
 import type { ScreenOffer } from './generated/ScreenOffer';
 import type { SecretSlot } from './generated/SecretSlot';
@@ -28,6 +31,12 @@ export const commands = {
   /** 화면을 한 장 가져온다. 보내려면 사용자가 확인한 뒤에 `sendMessage`에 번호를 넘긴다. */
   captureScreen: () => invoke<ScreenOffer>('capture_screen'),
   discardScreen: () => invoke<void>('discard_screen'),
+  /** 마우스로 누를 수 있는 곳을 알린다. 나머지는 마우스가 통과한다. */
+  setHitRegions: (regions: HitRegion[]) => invoke<void>('set_hit_regions', { regions }),
+  startDragging: () => invoke<void>('start_dragging'),
+  /** 허용 범위를 벗어나면 Rust가 바로잡는다. */
+  setCharacterScale: (scale: number) => invoke<void>('set_character_scale', { scale }),
+  showMenu: () => invoke<void>('show_menu'),
   keyStatus: () => invoke<KeyStatus[]>('key_status'),
   saveApiKey: (slot: SecretSlot, key: string) => invoke<void>('save_api_key', { slot, key }),
   deleteApiKey: (slot: SecretSlot) => invoke<void>('delete_api_key', { slot }),
@@ -38,6 +47,9 @@ export const commands = {
   editMemory: (id: number, draft: MemoryDraft) => invoke<void>('edit_memory', { id, draft }),
   deleteMemory: (id: number) => invoke<void>('delete_memory', { id }),
   clearMemories: () => invoke<void>('clear_memories'),
+  /** `before`번 대화보다 오래된 대화를 읽는다. 비워 두면 가장 최근 대화다. */
+  listMessages: (before: number | null = null) => invoke<MessagePage>('list_messages', { before }),
+  clearMessages: () => invoke<void>('clear_messages'),
   /** 읽을 글자가 없으면 길이가 0인 값을 돌려준다. */
   synthesizeSpeech: (text: string) => invoke<ArrayBuffer>('synthesize_speech', { text }),
   listSystemVoices: () => invoke<Voice[]>('list_system_voices'),
@@ -53,6 +65,8 @@ export const commands = {
   proactiveStatus: () => invoke<ProactiveStatus>('proactive_status'),
   /** 캐릭터가 지금 바로 말을 걸어 본다. 이야기하는 중이면 실패한다. */
   previewProactive: () => invoke<void>('preview_proactive'),
+  appInfo: () => invoke<AppInfo>('app_info'),
+  openDataFolder: () => invoke<void>('open_data_folder'),
 };
 
 const UNKNOWN_ERROR: ErrorPayload = {

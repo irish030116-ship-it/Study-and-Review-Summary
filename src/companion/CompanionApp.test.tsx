@@ -1,6 +1,6 @@
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CharacterRenderer } from '../character/renderer';
@@ -53,7 +53,7 @@ function start(notices: ErrorPayload[] = [], settings = defaultSettings) {
       calls(command, args);
       switch (command) {
         case 'bootstrap':
-          return { settings, notices };
+          return { settings, insets: { top: 0, right: 0, bottom: 0, left: 0 }, notices };
         case 'synthesize_speech':
           return synthesize();
         case 'listen':
@@ -313,4 +313,79 @@ it('체험 모드에서는 켜 두어도 화면 버튼이 없다', async () => {
   start([], { ...withScreen, llm: defaultSettings.llm });
   await userEvent.click(await screen.findByRole('button', { name: '모락에게 말 걸기' }));
   expect(screen.queryByRole('button', { name: '화면 보여 주기' })).not.toBeInTheDocument();
+});
+
+const character = () => screen.findByRole('button', { name: '모락에게 말 걸기' });
+
+it('메뉴에서 말 걸기를 고르면 입력칸을 열고, 숨기면 하던 일을 멈춘다', async () => {
+  start();
+  await character();
+  await act(() => emit('character-request', 'talk'));
+  expect(screen.getByRole('textbox')).toHaveFocus();
+  await userEvent.type(screen.getByRole('textbox'), '안녕{Enter}');
+  await act(() => emit('character-request', 'quiet'));
+  expect(calls).toHaveBeenCalledWith('cancel_reply', {});
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: '말풍선' })).not.toBeInTheDocument();
+});
+
+it('조금 흔들려도 누른 것으로 보고, 끌면 창을 옮긴다', async () => {
+  start();
+  const target = await character();
+  const drags = () => calls.mock.calls.filter(([command]) => command === 'start_dragging').length;
+  fireEvent.mouseDown(target, { screenX: 100, screenY: 100 });
+  fireEvent.mouseMove(target, { screenX: 102, screenY: 101, buttons: 1 });
+  fireEvent.mouseUp(target);
+  fireEvent.click(target);
+  expect(screen.getByRole('textbox')).toBeInTheDocument();
+  expect(drags()).toBe(0);
+
+  fireEvent.mouseDown(target, { screenX: 100, screenY: 100 });
+  // 빠르게 끌면 첫 움직임부터 캐릭터 밖이다.
+  fireEvent.mouseMove(document.body, { screenX: 180, screenY: 100, buttons: 1 });
+  fireEvent.mouseMove(document.body, { screenX: 260, screenY: 100, buttons: 1 });
+  fireEvent.click(target);
+  expect(drags()).toBe(1);
+  expect(screen.getByRole('textbox')).toBeInTheDocument();
+});
+
+it('버튼을 뗀 것을 놓쳤으면 움직여도 끌지 않는다', async () => {
+  start();
+  fireEvent.mouseDown(await character(), { screenX: 100, screenY: 100 });
+  fireEvent.mouseMove(document.body, { screenX: 180, screenY: 100, buttons: 0 });
+  fireEvent.mouseMove(document.body, { screenX: 260, screenY: 100, buttons: 1 });
+  expect(calls).not.toHaveBeenCalledWith('start_dragging', expect.anything());
+});
+
+it('Ctrl을 누르고 휠을 굴리면 크기를 바꾼다', async () => {
+  start([], { ...defaultSettings, window: { ...defaultSettings.window, scale: 1.2 } });
+  const target = await character();
+  fireEvent.wheel(target, { deltaY: -100 });
+  expect(calls).not.toHaveBeenCalledWith('set_character_scale', expect.anything());
+  fireEvent.wheel(target, { deltaY: -100, ctrlKey: true });
+  expect(calls).toHaveBeenLastCalledWith('set_character_scale', { scale: 1.3 });
+  // 터치패드는 조금씩 여러 번 보낸다.
+  for (let i = 0; i < 6; i += 1) fireEvent.wheel(target, { deltaY: 10, ctrlKey: true });
+  expect(calls).toHaveBeenLastCalledWith('set_character_scale', { scale: 1.1 });
+});
+
+it('캐릭터를 오른쪽 클릭하면 메뉴를 연다', async () => {
+  start();
+  fireEvent.contextMenu(await character());
+  expect(calls).toHaveBeenCalledWith('show_menu', {});
+});
+
+it('눌러야 하는 곳만 알려 줘서 나머지는 마우스가 통과하게 한다', async () => {
+  const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+  rect.mockImplementation(function (this: Element) {
+    return new DOMRect(this.className.length, 0, 10, 10);
+  });
+  const at = (className: string) => ({ x: className.length, y: 0, width: 10, height: 10 });
+  start();
+  await userEvent.click(await character());
+  await waitFor(() =>
+    expect(calls).toHaveBeenLastCalledWith('set_hit_regions', {
+      regions: [at('stage-hit'), at('input-bar')],
+    }),
+  );
 });

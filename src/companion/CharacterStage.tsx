@@ -1,9 +1,20 @@
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+  type WheelEvent,
+} from 'react';
 import { loadCharacter } from '../character/loadCharacter';
 import type { HitArea } from '../character/manifest';
 import type { CharacterRenderer } from '../character/renderer';
 import type { Emotion } from '../shared/generated/Emotion';
 import { usePressOrDrag } from './usePressOrDrag';
+
+/** 휠 한 칸이 100픽셀쯤이다. 터치패드의 작은 움직임은 모아서 센다. */
+const WHEEL_STEP_PX = 60;
 
 interface Props {
   packId: string;
@@ -13,11 +24,14 @@ interface Props {
   rendererRef: RefObject<CharacterRenderer | null>;
   onPress: () => void;
   onDragStart: () => void;
+  /** Ctrl을 누르고 휠을 굴렸다. 1이면 크게, -1이면 작게 */
+  onZoom: (direction: 1 | -1) => void;
+  onMenu: () => void;
   onLoadFailed: () => void;
 }
 
 export function CharacterStage(props: Props) {
-  const { packId, name, emotion, rendererRef, onPress, onDragStart } = props;
+  const { packId, name, emotion, rendererRef, onPress, onDragStart, onZoom, onMenu } = props;
   const stage = useRef<HTMLDivElement>(null);
   const [hitArea, setHitArea] = useState<HitArea | null>(null);
   const onLoadFailed = useEffectEvent(props.onLoadFailed);
@@ -57,11 +71,21 @@ export function CharacterStage(props: Props) {
     onPress();
   };
 
+  const scrolled = useRef(0);
+  const onWheel = (event: WheelEvent) => {
+    if (!event.ctrlKey) return;
+    scrolled.current += event.deltaY;
+    if (Math.abs(scrolled.current) < WHEEL_STEP_PX) return;
+    onZoom(scrolled.current < 0 ? 1 : -1);
+    scrolled.current = 0;
+  };
+
   return (
     <div className="stage" ref={stage}>
       {hitArea && (
         <div
           className="stage-hit"
+          data-hit
           role="button"
           tabIndex={0}
           aria-label={`${name}에게 말 걸기`}
@@ -72,6 +96,8 @@ export function CharacterStage(props: Props) {
             height: percent(hitArea.height),
           }}
           onKeyDown={onKeyDown}
+          onWheel={onWheel}
+          onContextMenu={onMenu}
           {...pointer}
         />
       )}

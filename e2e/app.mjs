@@ -11,6 +11,13 @@ const WINDOWS = process.platform === 'win32';
 const APP =
   process.env.E2E_APP ?? path.join(ROOT, 'target', 'debug', `desk-companion${WINDOWS ? '.exe' : ''}`);
 const TAURI_DRIVER = process.env.TAURI_DRIVER ?? 'tauri-driver';
+/** 이 PC에 있는 진짜 키를 쓰지 않게 비운다. 비어 있어도 값이 있으면 앱이 `.env`에서 읽지 않는다. */
+const NO_KEYS = {
+  COMPANION_LLM_API_KEY: '',
+  COMPANION_STT_API_KEY: '',
+  COMPANION_TTS_API_KEY: '',
+  OPENAI_API_KEY: '',
+};
 
 async function freePort() {
   const server = createServer();
@@ -47,7 +54,7 @@ export class TestApp {
     if (process.env.NATIVE_DRIVER) args.push('--native-driver', process.env.NATIVE_DRIVER);
     const log = openSync(path.join(this.dataDir, 'driver.log'), 'a');
     this.#driver = spawn(TAURI_DRIVER, args, {
-      env: { ...process.env, COMPANION_DATA_DIR: this.dataDir, ...this.#env },
+      env: { ...process.env, ...NO_KEYS, COMPANION_DATA_DIR: this.dataDir, ...this.#env },
       stdio: ['ignore', log, log],
       detached: !WINDOWS,
     });

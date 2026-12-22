@@ -22,7 +22,8 @@ fn bgrx_to_rgb(pixels: &[u8]) -> Vec<u8> {
 #[cfg(windows)]
 mod windows {
     use companion_core::error::{AppError, ErrorCode, Result};
-    use companion_core::screen::{ScreenArea, ScreenGrabber, Screenshot};
+    use companion_core::geometry::Rect;
+    use companion_core::screen::{ScreenGrabber, Screenshot};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Gdi::{
         BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleBitmap, CreateCompatibleDC,
@@ -36,7 +37,7 @@ mod windows {
     pub struct Gdi;
 
     impl ScreenGrabber for Gdi {
-        fn grab(&self, area: ScreenArea) -> Result<Screenshot> {
+        fn grab(&self, area: Rect) -> Result<Screenshot> {
             let failed = |step: &str| AppError::new(ErrorCode::ScreenCaptureFailed, format!("gdi {step}"));
             let (Ok(width), Ok(height)) = (i32::try_from(area.width), i32::try_from(area.height)) else {
                 return Err(failed("size"));
@@ -160,7 +161,8 @@ mod x11 {
     use std::error::Error;
 
     use companion_core::error::{AppError, ErrorCode, Result};
-    use companion_core::screen::{ScreenArea, ScreenGrabber, Screenshot};
+    use companion_core::geometry::Rect;
+    use companion_core::screen::{ScreenGrabber, Screenshot};
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{ConnectionExt as _, ImageFormat};
 
@@ -169,12 +171,12 @@ mod x11 {
     pub struct X11Screen;
 
     impl ScreenGrabber for X11Screen {
-        fn grab(&self, area: ScreenArea) -> Result<Screenshot> {
+        fn grab(&self, area: Rect) -> Result<Screenshot> {
             grab(area).map_err(|error| AppError::new(ErrorCode::ScreenCaptureFailed, error.to_string()))
         }
     }
 
-    fn grab(area: ScreenArea) -> std::result::Result<Screenshot, Box<dyn Error>> {
+    fn grab(area: Rect) -> std::result::Result<Screenshot, Box<dyn Error>> {
         let (connection, screen) = x11rb::connect(None)?;
         let image = connection
             .get_image(
@@ -198,12 +200,13 @@ mod x11 {
 #[cfg(not(any(windows, target_os = "linux")))]
 mod unsupported {
     use companion_core::error::{ErrorCode, Result};
-    use companion_core::screen::{ScreenArea, ScreenGrabber, Screenshot};
+    use companion_core::geometry::Rect;
+    use companion_core::screen::{ScreenGrabber, Screenshot};
 
     pub struct Unsupported;
 
     impl ScreenGrabber for Unsupported {
-        fn grab(&self, _: ScreenArea) -> Result<Screenshot> {
+        fn grab(&self, _: Rect) -> Result<Screenshot> {
             Err(ErrorCode::ScreenCaptureFailed.into())
         }
     }
@@ -211,7 +214,7 @@ mod unsupported {
 
 #[cfg(test)]
 mod tests {
-    use companion_core::screen::ScreenArea;
+    use companion_core::geometry::Rect;
 
     use super::*;
 
@@ -224,7 +227,7 @@ mod tests {
     #[test]
     #[ignore = "실제 화면이 필요하다"]
     fn grabs_the_real_screen() {
-        let area = ScreenArea {
+        let area = Rect {
             x: 10,
             y: 20,
             width: 300,

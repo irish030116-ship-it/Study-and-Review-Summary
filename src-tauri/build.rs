@@ -14,6 +14,10 @@ const COMMANDS: &[&str] = &[
     "open_settings",
     "capture_screen",
     "discard_screen",
+    "set_hit_regions",
+    "start_dragging",
+    "set_character_scale",
+    "show_menu",
     // 설정 창
     "key_status",
     "save_api_key",
@@ -25,6 +29,8 @@ const COMMANDS: &[&str] = &[
     "edit_memory",
     "delete_memory",
     "clear_memories",
+    "list_messages",
+    "clear_messages",
     "list_system_voices",
     "list_whisper_models",
     "download_whisper_model",
@@ -32,6 +38,8 @@ const COMMANDS: &[&str] = &[
     "remove_whisper_model",
     "proactive_status",
     "preview_proactive",
+    "app_info",
+    "open_data_folder",
 ];
 
 fn main() {

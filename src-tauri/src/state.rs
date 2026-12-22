@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use companion_core::activity::ActivitySensor;
@@ -15,8 +15,12 @@ use companion_core::voice::stt::{WhisperEngine, WhisperModels};
 use companion_core::voice::tts::SystemSpeech;
 use companion_core::voice::{Listener, Microphone};
 
+use crate::windows::character::CharacterState;
+
 /// 앱이 켜져 있는 동안 모든 창과 백그라운드 작업이 함께 쓰는 상태.
 pub struct AppState {
+    pub data_dir: PathBuf,
+    pub db: Arc<Database>,
     pub settings: SettingsStore,
     pub secrets: Box<dyn SecretStore>,
     pub http: HttpClients,
@@ -32,6 +36,7 @@ pub struct AppState {
     pub activity_problem: Mutex<Option<ErrorCode>>,
     pub proactive: Proactive,
     pub screen: ScreenView,
+    pub character: CharacterState,
     /// 시작할 때 생긴 문제. 캐릭터 창이 준비되면 보여 준다.
     pub startup_notices: Vec<ErrorPayload>,
 }
@@ -45,6 +50,7 @@ impl AppState {
         let db = Arc::new(db);
         let http = HttpClients::new()?;
         Ok(Self {
+            data_dir: data_dir.to_owned(),
             settings: SettingsStore::load(db.clone()),
             secrets: companion_platform::secret_store(profile),
             system_speech: companion_platform::system_speech(),
@@ -58,7 +64,9 @@ impl AppState {
             activity_problem: Mutex::default(),
             proactive: Proactive::new(db.clone()),
             screen: ScreenView::new(companion_platform::screen_grabber()),
-            engine: ConversationEngine::new(db),
+            engine: ConversationEngine::new(db.clone()),
+            db,
+            character: CharacterState::default(),
             startup_notices: notice.into_iter().map(ErrorPayload::from).collect(),
         })
     }

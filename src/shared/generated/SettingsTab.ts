@@ -3,4 +3,4 @@
 /**
  * 사용자가 스스로 해결할 수 있을 때 열어 줄 설정 탭.
  */
-export type SettingsTab = "character" | "llm" | "voice" | "proactive" | "screen" | "memory" | "about";
+export type SettingsTab = "character" | "llm" | "voice" | "proactive" | "screen" | "memory" | "history" | "about";

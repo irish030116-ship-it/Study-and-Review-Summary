@@ -380,6 +380,77 @@ button:disabled {
   grid-column: 2;
 }
 
+.lead {
+  margin: 0 0 14px;
+}
+
+.history {
+  max-height: 420px;
+  margin: 0 0 16px;
+  padding: 4px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  overflow-y: auto;
+}
+
+.history > button {
+  display: block;
+  margin: 10px auto 0;
+}
+
+.history h3 {
+  margin: 14px 0 6px;
+  color: var(--text-soft);
+  font-size: 0.89rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.message {
+  margin: 0 0 10px;
+}
+
+.message small {
+  color: var(--text-soft);
+}
+
+.message[data-role='user'] small {
+  color: var(--accent-strong);
+}
+
+.message p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.facts {
+  margin: 0;
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.facts dt {
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.section code {
+  flex: 1 1 260px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 .steps {
   display: grid;
   gap: 6px;

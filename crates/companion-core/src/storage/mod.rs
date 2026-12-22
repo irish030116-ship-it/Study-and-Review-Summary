@@ -16,7 +16,7 @@ use crate::error::{ErrorCode, Result};
 use crate::sync::lock;
 
 pub use memories::{Memory, MemoryDraft, MemoryKind, MemorySource};
-pub use messages::{MessageOrigin, MessageRole, NewMessage, StoredMessage};
+pub use messages::{MessageOrigin, MessagePage, MessageRole, NewMessage, StoredMessage};
 pub use proactive_log::ProactiveRecord;
 
 /// 데이터베이스 연결 하나를 여러 모듈이 나눠 쓴다. 작업이 모두 짧아서 잠금 하나로 충분하다.

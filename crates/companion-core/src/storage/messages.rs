@@ -38,6 +38,16 @@ pub struct StoredMessage {
     pub created_at: i64,
 }
 
+/// 대화 기록 한 쪽. 시간순이다.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MessagePage {
+    pub messages: Vec<StoredMessage>,
+    /// 더 오래된 대화가 남아 있는지
+    pub has_older: bool,
+}
+
 pub struct NewMessage<'a> {
     pub role: MessageRole,
     pub origin: MessageOrigin,
@@ -106,6 +116,16 @@ impl Database {
         })?;
         messages.reverse();
         Ok(messages)
+    }
+
+    pub fn message_page(&self, before_id: Option<i64>, size: u32) -> Result<MessagePage> {
+        // 하나를 더 읽어 보고 남은 대화가 있는지 안다.
+        let mut messages = self.messages_before(before_id, size + 1)?;
+        let has_older = messages.len() > size as usize;
+        if has_older {
+            messages.remove(0);
+        }
+        Ok(MessagePage { messages, has_older })
     }
 
     pub fn recent_messages(&self, limit: u32) -> Result<Vec<StoredMessage>> {
@@ -190,6 +210,21 @@ mod tests {
         assert_eq!(contents(&latest), ["말 4", "말 5"]);
         let older = db.messages_before(Some(latest[0].id), 2).unwrap();
         assert_eq!(contents(&older), ["말 2", "말 3"]);
+    }
+
+    #[test]
+    fn knows_whether_older_messages_remain() {
+        let db = Database::open_in_memory().unwrap();
+        for index in 1..=5 {
+            db.append_message(&NewMessage::user(&format!("말 {index}")))
+                .unwrap();
+        }
+        let latest = db.message_page(None, 3).unwrap();
+        assert_eq!(contents(&latest.messages), ["말 3", "말 4", "말 5"]);
+        assert!(latest.has_older);
+        let rest = db.message_page(Some(latest.messages[0].id), 3).unwrap();
+        assert_eq!(contents(&rest.messages), ["말 1", "말 2"]);
+        assert!(!rest.has_older);
     }
 
     fn contents(messages: &[StoredMessage]) -> Vec<&str> {

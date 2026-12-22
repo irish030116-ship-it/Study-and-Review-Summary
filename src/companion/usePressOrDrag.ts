@@ -1,6 +1,7 @@
-import { useCallback, useRef, type PointerEvent } from 'react';
+import { useCallback, useRef, type MouseEvent } from 'react';
 
 const DRAG_THRESHOLD_PX = 5;
+const LEFT_BUTTON = 1;
 
 interface Handlers {
   onPress: () => void;
@@ -10,36 +11,35 @@ interface Handlers {
 /**
  * 같은 버튼으로 "누르기"와 "끌기"를 구분한다.
  *
- * 창 이동은 운영체제가 이어받기 때문에 끌기가 시작되면 웹뷰에는 pointerup이 오지 않을 수 있다.
- * 그래서 끌기를 시작하는 순간 상태를 비운다.
+ * 끌기가 시작되면 운영체제가 창을 옮기고, 웹뷰는 버튼을 뗀 것을 모를 수 있다. 그러면 다음에 누를 때
+ * pointerdown이 오지 않으므로, 실제로 누를 때마다 오는 mousedown과 click을 쓴다.
  */
 export function usePressOrDrag({ onPress, onDragStart }: Handlers) {
-  const origin = useRef<{ x: number; y: number } | null>(null);
+  const dragged = useRef(false);
 
-  const onPointerDown = useCallback((event: PointerEvent) => {
-    if (event.button === 0) origin.current = { x: event.screenX, y: event.screenY };
-  }, []);
-
-  const onPointerMove = useCallback(
-    (event: PointerEvent) => {
-      if (!origin.current) return;
-      const distance = Math.hypot(event.screenX - origin.current.x, event.screenY - origin.current.y);
-      if (distance < DRAG_THRESHOLD_PX) return;
-      origin.current = null;
-      onDragStart();
+  const onMouseDown = useCallback(
+    ({ button, screenX, screenY }: MouseEvent) => {
+      dragged.current = false;
+      if (button !== 0) return;
+      const pressed = new AbortController();
+      const { signal } = pressed;
+      const onMove = (event: globalThis.MouseEvent) => {
+        if (!(event.buttons & LEFT_BUTTON)) return pressed.abort();
+        if (Math.hypot(event.screenX - screenX, event.screenY - screenY) < DRAG_THRESHOLD_PX) return;
+        pressed.abort();
+        dragged.current = true;
+        onDragStart();
+      };
+      // 빠르게 끌면 첫 움직임부터 캐릭터 밖에서 일어나므로 창 전체에서 듣는다.
+      window.addEventListener('mousemove', onMove, { signal });
+      window.addEventListener('mouseup', () => pressed.abort(), { signal });
     },
     [onDragStart],
   );
 
-  const onPointerUp = useCallback(() => {
-    if (!origin.current) return;
-    origin.current = null;
-    onPress();
+  const onClick = useCallback(() => {
+    if (!dragged.current) onPress();
   }, [onPress]);
 
-  const onPointerCancel = useCallback(() => {
-    origin.current = null;
-  }, []);
-
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
+  return { onMouseDown, onClick };
 }

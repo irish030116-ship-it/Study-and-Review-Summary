@@ -18,6 +18,8 @@
     "allow-edit-memory",
     "allow-delete-memory",
     "allow-clear-memories",
+    "allow-list-messages",
+    "allow-clear-messages",
     "allow-synthesize-speech",
     "allow-list-system-voices",
     "allow-listen",
@@ -28,6 +30,8 @@
     "allow-cancel-model-download",
     "allow-remove-whisper-model",
     "allow-proactive-status",
-    "allow-preview-proactive"
+    "allow-preview-proactive",
+    "allow-app-info",
+    "allow-open-data-folder"
   ]
 }

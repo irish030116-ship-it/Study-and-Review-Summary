@@ -30,7 +30,13 @@ export function InputBar(props: Props) {
   const canSend = text.trim() !== '';
   const attached = screen === 'attached';
 
-  useEffect(() => field.current?.focus(), []);
+  // 메뉴에서 "말 걸기"를 고르면 창만 앞으로 온다. 바로 입력할 수 있게 한다.
+  useEffect(() => {
+    const focus = () => field.current?.focus();
+    focus();
+    window.addEventListener('focus', focus);
+    return () => window.removeEventListener('focus', focus);
+  }, []);
 
   // 줄 수에 맞춰 높이를 늘린다. 최대 높이는 CSS가 정한다.
   useEffect(() => {
@@ -60,7 +66,7 @@ export function InputBar(props: Props) {
   };
 
   return (
-    <div className="input-bar">
+    <div className="input-bar" data-hit>
       {screen !== 'unavailable' && (
         <button
           type="button"

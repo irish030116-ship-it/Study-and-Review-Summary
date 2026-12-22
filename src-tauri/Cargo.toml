@@ -11,6 +11,15 @@ default-run = "desk-companion"
 # 실행 파일과 라이브러리 이름이 같으면 Windows에서 링크 충돌이 난다.
 name = "desk_companion_lib"
 crate-type = ["rlib"]
+# Tauri를 링크한 테스트 실행 파일은 매니페스트가 없어서 Windows에서 켜지지 않는다.
+# 단위 테스트할 로직은 companion-core에 두고, 이 크레이트는 E2E로 확인한다.
+test = false
+doctest = false
+
+[[bin]]
+name = "desk-companion"
+path = "src/main.rs"
+test = false
 
 [features]
 default = ["local-whisper"]
@@ -24,14 +33,14 @@ tauri-build = { version = "2.8", features = [] }
 [dependencies]
 companion-core.workspace = true
 companion-platform.workspace = true
-serde.workspace = true
+dotenvy = "0.15"
 serde_json.workspace = true
-tauri = { version = "2.13", features = [] }
+tauri = { version = "2.13", features = ["tray-icon"] }
+tauri-plugin-single-instance = "2.5"
 tokio.workspace = true
 tracing.workspace = true
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry", "std"] }
-ts-rs.workspace = true
 
 [lints]
 workspace = true

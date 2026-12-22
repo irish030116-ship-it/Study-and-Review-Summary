@@ -18,21 +18,13 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::error::{AppError, ErrorCode, Result};
+use crate::geometry::Rect;
 use crate::llm::ChatImage;
 use crate::settings::ScreenSettings;
 use crate::sync::lock;
 
 /// 미리 보기를 들고 있는 시간. 지나면 지우고 다시 가져와야 한다.
 pub const PREVIEW_LIFETIME: Duration = Duration::from_secs(3 * 60);
-
-/// 가져올 영역. 화면 배율을 곱한 실제 픽셀 단위다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ScreenArea {
-    pub x: i32,
-    pub y: i32,
-    pub width: u32,
-    pub height: u32,
-}
 
 /// 가져온 그대로의 화면. 점마다 빨강, 초록, 파랑 순서로 한 바이트씩이다.
 #[derive(Clone, PartialEq, Eq)]
@@ -51,7 +43,7 @@ impl fmt::Debug for Screenshot {
 
 /// 화면을 가져오는 운영체제 기능.
 pub trait ScreenGrabber: Send + Sync {
-    fn grab(&self, area: ScreenArea) -> Result<Screenshot>;
+    fn grab(&self, area: Rect) -> Result<Screenshot>;
 }
 
 /// 보내기 전에 사용자에게 보여 주는 그림.
@@ -97,7 +89,7 @@ impl ScreenView {
     }
 
     /// 화면을 한 장 가져온다. 앞서 가져온 그림이 남아 있으면 지운다.
-    pub fn capture(&self, settings: &ScreenSettings, area: ScreenArea) -> Result<ScreenPreview> {
+    pub fn capture(&self, settings: &ScreenSettings, area: Rect) -> Result<ScreenPreview> {
         self.discard();
         if !settings.enabled {
             return Err(ErrorCode::ScreenDisabled.into());
@@ -169,7 +161,7 @@ mod tests {
 
     const ON: ScreenSettings = ScreenSettings { enabled: true };
     const OFF: ScreenSettings = ScreenSettings { enabled: false };
-    const AREA: ScreenArea = ScreenArea {
+    const AREA: Rect = Rect {
         x: 0,
         y: 0,
         width: 64,
@@ -184,7 +176,7 @@ mod tests {
     }
 
     impl ScreenGrabber for FakeScreen {
-        fn grab(&self, area: ScreenArea) -> Result<Screenshot> {
+        fn grab(&self, area: Rect) -> Result<Screenshot> {
             self.grabbed.fetch_add(1, Ordering::Relaxed);
             let size = (area.width * area.height * 3) as usize;
             let rgb = (0..size)

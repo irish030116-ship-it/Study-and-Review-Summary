@@ -4,6 +4,10 @@ export const events = {
   turn: 'turn',
   /** 설정이 바뀜. 내용은 바뀐 뒤의 전체 `Settings` */
   settingsChanged: 'settings-changed',
+  /** 캐릭터 창이 화면 밖으로 나간 길이. 내용은 `Insets` */
+  insets: 'insets',
+  /** 메뉴에서 캐릭터에게 시키는 일. 내용은 `CharacterRequest` */
+  characterRequest: 'character-request',
   /** 열려 있는 설정 창에 탭을 바꾸라고 알림. 내용은 `SettingsTab` */
   settingsTab: 'settings-tab',
   /** 대화하면서 기억이 늘거나 바뀜 */

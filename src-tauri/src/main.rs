@@ -6,5 +6,8 @@ fn main() {
     if companion_platform::run_as_whisper_worker() {
         return;
     }
+    // 개발할 때만 저장소의 `.env`에서 환경 변수를 읽는다. 이미 있는 값은 바꾸지 않는다.
+    #[cfg(debug_assertions)]
+    let _ = dotenvy::dotenv();
     desk_companion_lib::run();
 }

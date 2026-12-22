@@ -71,7 +71,11 @@ export class Session {
   waitForElement = (selector, options) => this.waitFor(selector, () => this.find(selector), options);
   /** 라벨에 적힌 이름으로 입력칸을 찾는다. */
   field = (label) => this.waitForElement(`//*[@id=//label[normalize-space()='${label}']/@for]`);
-  button = (name) => this.waitForElement(`//button[normalize-space()='${name}' or @aria-label='${name}']`);
+  /** 누를 수 있을 때까지 기다린다. */
+  button = (name) =>
+    this.waitForElement(
+      `//button[not(@disabled) and (normalize-space()='${name}' or @aria-label='${name}')]`,
+    );
 
   /** 제목이나 주소로 창을 찾아 옮겨 간다. */
   async switchToWindow(urlPart, options) {

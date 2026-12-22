@@ -3,7 +3,9 @@ import { events } from '../shared/events';
 import type { Settings } from '../shared/generated/Settings';
 import type { SettingsTab } from '../shared/generated/SettingsTab';
 import { useTauriEvent } from '../shared/useTauriEvent';
+import { AboutTab } from './tabs/AboutTab';
 import { CharacterTab } from './tabs/CharacterTab';
+import { HistoryTab } from './tabs/HistoryTab';
 import { LlmTab } from './tabs/LlmTab';
 import { MemoryTab } from './tabs/MemoryTab';
 import { ProactiveTab } from './tabs/ProactiveTab';
@@ -23,6 +25,8 @@ const TABS: { id: SettingsTab; label: string; content: ComponentType<TabProps> }
   { id: 'proactive', label: '먼저 말 걸기', content: ProactiveTab },
   { id: 'screen', label: '화면', content: ScreenTab },
   { id: 'memory', label: '기억', content: MemoryTab },
+  { id: 'history', label: '대화 기록', content: HistoryTab },
+  { id: 'about', label: '정보', content: AboutTab },
 ];
 
 export function SettingsApp() {

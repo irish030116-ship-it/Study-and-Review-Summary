@@ -41,6 +41,7 @@ export function SpeechBubble(props: Props) {
   return (
     <section
       className="bubble"
+      data-hit
       aria-label="말풍선"
       onPointerEnter={() => onHoverChange(true)}
       onPointerLeave={() => onHoverChange(false)}

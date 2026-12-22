@@ -4,6 +4,7 @@ import { useListening } from '../listening/useListening';
 import { useScreenShare } from '../screen/useScreenShare';
 import type { ErrorCode } from '../shared/generated/ErrorCode';
 import type { ErrorPayload } from '../shared/generated/ErrorPayload';
+import type { Insets } from '../shared/generated/Insets';
 import type { Settings } from '../shared/generated/Settings';
 import type { TurnEvent } from '../shared/generated/TurnEvent';
 import { commands, toErrorPayload } from '../shared/ipc';
@@ -12,10 +13,13 @@ import { useTauriEvent } from '../shared/useTauriEvent';
 import { useSpeech } from '../speech/useSpeech';
 import { bubbleLifetimeMs, companionReducer, initialState } from './state';
 
+const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
 /** Rust와 주고받는 일을 맡고, 화면에는 상태와 동작만 내보낸다. */
 export function useCompanion(renderer: RefObject<CharacterRenderer | null>) {
   const [state, dispatch] = useReducer(companionReducer, initialState);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [insets, setInsets] = useState<Insets>(NO_INSETS);
   const [hovered, setHovered] = useState(false);
 
   const report = useCallback((error: unknown) => {
@@ -49,9 +53,12 @@ export function useCompanion(renderer: RefObject<CharacterRenderer | null>) {
     setSettings(next);
   });
 
+  useTauriEvent<Insets>(events.insets, setInsets);
+
   useEffect(() => {
     commands.bootstrap().then((bootstrap) => {
       setSettings(bootstrap.settings);
+      setInsets(bootstrap.insets);
       const notice = bootstrap.notices[0];
       if (notice) dispatch({ type: 'notice', error: notice });
     }, report);
@@ -105,6 +112,7 @@ export function useCompanion(renderer: RefObject<CharacterRenderer | null>) {
   return {
     state,
     settings,
+    insets,
     speaking,
     listening,
     screen,

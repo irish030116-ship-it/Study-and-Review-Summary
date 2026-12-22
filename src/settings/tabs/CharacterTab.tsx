@@ -1,5 +1,5 @@
 import type { SpeechStyle } from '../../shared/generated/SpeechStyle';
-import { Choice, Section, TextField } from '../fields';
+import { Choice, RangeField, Section, TextField, Toggle } from '../fields';
 import type { TabProps } from '../SettingsApp';
 
 const SPEECH_STYLES: { value: SpeechStyle; label: string; description: string }[] = [
@@ -9,7 +9,7 @@ const SPEECH_STYLES: { value: SpeechStyle; label: string; description: string }[
 ];
 
 export function CharacterTab({ settings, update }: TabProps) {
-  const { character } = settings;
+  const { character, window } = settings;
   return (
     <>
       <Section>
@@ -52,6 +52,30 @@ export function CharacterTab({ settings, update }: TabProps) {
             onCommit={(customSpeechStyle) => update({ character: { customSpeechStyle } })}
           />
         )}
+      </Section>
+      <Section title="화면에 표시">
+        <RangeField
+          label="크기"
+          value={window.scale}
+          min={0.5}
+          max={2}
+          step={0.1}
+          format={(scale) => `${Math.round(scale * 100)}%`}
+          hint="캐릭터 위에서 Ctrl을 누른 채 휠을 굴려도 바뀌어요."
+          onCommit={(scale) => update({ window: { scale } })}
+        />
+        <Toggle
+          label="항상 위에 표시"
+          hint="다른 창에 가려지지 않아요."
+          checked={window.alwaysOnTop}
+          onChange={(alwaysOnTop) => void update({ window: { alwaysOnTop } })}
+        />
+        <Toggle
+          label="빈 곳은 뒤로 클릭하기"
+          hint="캐릭터 옆의 투명한 곳을 누르면 뒤에 있는 창이 눌려요."
+          checked={window.clickThrough}
+          onChange={(clickThrough) => void update({ window: { clickThrough } })}
+        />
       </Section>
     </>
   );

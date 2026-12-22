@@ -2,48 +2,38 @@
 
 use std::time::Duration;
 
-use companion_core::activity::AppUsage;
 use companion_core::conversation::UserInput;
 use companion_core::endpoint::{Endpoint, EndpointInfo};
 use companion_core::error::{ErrorCode, ErrorPayload, SettingsTab};
+use companion_core::ipc::{AppInfo, Bootstrap, ProactiveStatus, ScreenOffer};
 use companion_core::llm::create_llm;
-use companion_core::screen::{PREVIEW_LIFETIME, ScreenPreview};
+use companion_core::placement::HitRegion;
+use companion_core::screen::PREVIEW_LIFETIME;
 use companion_core::secrets::{KeySource, KeyStatus, Secret, SecretSlot, configured_key};
-use companion_core::settings::{ProactiveTiming, Settings};
-use companion_core::storage::{Memory, MemoryDraft};
+use companion_core::settings::Settings;
+use companion_core::storage::{Memory, MemoryDraft, MessagePage};
 use companion_core::sync::lock;
 use companion_core::voice::speakable;
 use companion_core::voice::stt::{WhisperModel, create_stt};
 use companion_core::voice::tts::{Voice, create_tts, korean_voices};
-use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, State, WebviewWindow};
-use ts_rs::TS;
 
 use crate::state::Shared;
-use crate::{proactive, turns, windows};
+use crate::windows::{character, settings as settings_window};
+use crate::{menu, proactive, settings, turns};
 
 type CommandResult<T = ()> = Result<T, ErrorPayload>;
 
-const SETTINGS_CHANGED_EVENT: &str = "settings-changed";
 const LISTENING_EVENT: &str = "listening";
 const WHISPER_MODELS_EVENT: &str = "whisper-models";
-
-/// 캐릭터 창이 처음 뜰 때 필요한 정보.
-#[derive(Debug, Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct Bootstrap {
-    pub settings: Settings,
-    /// 시작하면서 생긴 문제
-    pub notices: Vec<ErrorPayload>,
-}
 
 #[tauri::command]
 pub fn bootstrap(state: State<'_, Shared>) -> Bootstrap {
     Bootstrap {
         settings: state.settings.get(),
+        insets: state.character.insets(),
         notices: state.startup_notices.clone(),
     }
 }
@@ -53,17 +43,9 @@ pub fn get_settings(state: State<'_, Shared>) -> Settings {
     state.settings.get()
 }
 
-/// 바뀐 부분만 받아서 저장하고 모든 창에 알린다.
 #[tauri::command]
 pub fn update_settings(app: AppHandle, state: State<'_, Shared>, patch: Value) -> CommandResult<Settings> {
-    let settings = state.settings.update(&patch)?;
-    if !settings.screen.enabled {
-        state.screen.discard();
-    }
-    if app.emit(SETTINGS_CHANGED_EVENT, &settings).is_err() {
-        tracing::warn!("설정이 바뀐 것을 창에 알리지 못했습니다");
-    }
-    Ok(settings)
+    Ok(settings::change(&app, &state, &patch)?)
 }
 
 /// `screen`은 사용자가 미리 보고 보내기로 한 화면의 번호다.
@@ -89,7 +71,7 @@ pub fn cancel_reply(state: State<'_, Shared>) {
 /// Windows에서는 동기 명령 안에서 창을 만들면 멈추기 때문에 비동기로 둔다.
 #[tauri::command]
 pub async fn open_settings(app: AppHandle, tab: Option<SettingsTab>) -> CommandResult {
-    windows::open_settings(&app, tab).map_err(|error| {
+    settings_window::open(&app, tab).map_err(|error| {
         tracing::error!(%error, "설정 창을 열지 못했습니다");
         ErrorCode::Internal.into()
     })
@@ -158,6 +140,21 @@ pub fn delete_memory(state: State<'_, Shared>, id: i64) -> CommandResult {
 #[tauri::command]
 pub fn clear_memories(state: State<'_, Shared>) -> CommandResult {
     Ok(state.memory.clear()?)
+}
+
+/// `before`보다 오래된 대화를 돌려준다. 비워 두면 가장 최근 대화다.
+#[tauri::command]
+pub fn list_messages(state: State<'_, Shared>, before: Option<i64>) -> CommandResult<MessagePage> {
+    const PAGE_SIZE: u32 = 50;
+    Ok(state.db.message_page(before, PAGE_SIZE)?)
+}
+
+/// 대화 기록을 모두 지운다. 먼저 건넨 말의 기록도 함께 지운다.
+#[tauri::command]
+pub fn clear_messages(state: State<'_, Shared>) -> CommandResult {
+    state.engine.cancel();
+    state.db.clear_messages()?;
+    Ok(state.db.clear_proactive_log()?)
 }
 
 /// 글을 소리로 바꾼다. 화면은 받은 소리를 재생하면서 입을 움직인다.
@@ -264,21 +261,12 @@ fn notify_whisper_models(app: &AppHandle, state: &Shared) {
     let _ = app.emit(WHISPER_MODELS_EVENT, state.whisper_models.list());
 }
 
-/// 보내기 전에 보여 주는 화면과, 보내면 받는 곳.
-#[derive(Debug, Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct ScreenOffer {
-    pub preview: ScreenPreview,
-    pub destination: EndpointInfo,
-}
-
 /// 캐릭터가 있는 모니터를 한 장 가져온다. 사용자가 화면 버튼을 눌렀을 때만 부른다.
 #[tauri::command]
 pub async fn capture_screen(window: WebviewWindow, state: State<'_, Shared>) -> CommandResult<ScreenOffer> {
     let settings = state.settings.get();
     let destination = settings.endpoint(SecretSlot::Llm)?.info();
-    let area = windows::monitor_of(&window).ok_or(ErrorCode::ScreenCaptureFailed)?;
+    let area = character::monitor_area(&window).ok_or(ErrorCode::ScreenCaptureFailed)?;
     let shared = state.inner().clone();
     // 큰 화면을 줄이는 동안 다른 명령이 밀리지 않게 따로 돌린다.
     let captured =
@@ -303,19 +291,6 @@ pub fn discard_screen(state: State<'_, Shared>) {
     state.screen.discard();
 }
 
-/// 설정 화면에 보여 주는 앱 감지 상태.
-#[derive(Debug, Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct ProactiveStatus {
-    /// 지금 설정대로라면 언제 말을 거는지
-    pub timing: ProactiveTiming,
-    /// 지금까지 잰 앱별 사용 시간
-    pub apps: Vec<AppUsage>,
-    /// 쓰고 있는 앱을 확인하지 못했다면 그 이유
-    pub problem: Option<ErrorPayload>,
-}
-
 #[tauri::command]
 pub fn proactive_status(state: State<'_, Shared>) -> ProactiveStatus {
     ProactiveStatus {
@@ -328,4 +303,46 @@ pub fn proactive_status(state: State<'_, Shared>) -> ProactiveStatus {
 #[tauri::command]
 pub async fn preview_proactive(app: AppHandle, state: State<'_, Shared>) -> CommandResult {
     proactive::preview(&app, &state).await
+}
+
+/// 창에서 마우스로 누를 수 있는 곳을 알려 준다. 나머지는 마우스가 통과한다.
+#[tauri::command]
+pub fn set_hit_regions(state: State<'_, Shared>, regions: Vec<HitRegion>) {
+    state.character.set_regions(regions);
+}
+
+#[tauri::command]
+pub fn start_dragging(window: WebviewWindow, state: State<'_, Shared>) {
+    character::start_dragging(&window, &state);
+}
+
+#[tauri::command]
+pub fn set_character_scale(app: AppHandle, state: State<'_, Shared>, scale: f64) -> CommandResult {
+    settings::change(&app, &state, &json!({ "window": { "scale": scale } }))?;
+    Ok(())
+}
+
+/// 메뉴가 떠 있는 동안 웹뷰의 이벤트 처리를 붙잡지 않도록 비동기로 둔다.
+#[tauri::command]
+pub async fn show_menu(window: WebviewWindow) -> CommandResult {
+    menu::popup(&window).map_err(|error| {
+        tracing::warn!(%error, "메뉴를 열지 못했습니다");
+        ErrorCode::Internal.into()
+    })
+}
+
+#[tauri::command]
+pub fn app_info(state: State<'_, Shared>) -> AppInfo {
+    AppInfo {
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        data_dir: state.data_dir.display().to_string(),
+    }
+}
+
+#[tauri::command]
+pub fn open_data_folder(state: State<'_, Shared>) -> CommandResult {
+    companion_platform::open_folder(&state.data_dir).map_err(|error| {
+        tracing::warn!(%error, "데이터 폴더를 열지 못했습니다");
+        ErrorCode::Internal.into()
+    })
 }

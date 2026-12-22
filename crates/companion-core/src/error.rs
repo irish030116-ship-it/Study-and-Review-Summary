@@ -20,6 +20,7 @@ pub enum SettingsTab {
     Proactive,
     Screen,
     Memory,
+    History,
     About,
 }
 
