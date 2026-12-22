@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type RefObject } from 'react';
 import type { CharacterRenderer } from '../character/renderer';
+import { useListening } from '../listening/useListening';
 import type { ErrorCode } from '../shared/generated/ErrorCode';
 import type { ErrorPayload } from '../shared/generated/ErrorPayload';
 import type { Settings } from '../shared/generated/Settings';
@@ -32,6 +33,9 @@ export function useCompanion(renderer: RefObject<CharacterRenderer | null>) {
     },
   });
 
+  const listening = useListening();
+  const { listen, cancel: cancelListening } = listening;
+
   useTauriEvent<TurnEvent>(events.turn, (event) => {
     dispatch({ type: 'turn', event });
     if (event.type === 'started') hush();
@@ -59,20 +63,30 @@ export function useCompanion(renderer: RefObject<CharacterRenderer | null>) {
 
   const send = useCallback(
     (text: string) => {
+      cancelListening();
       hush();
       dispatch({ type: 'send', text });
       commands.sendMessage(text).catch(report);
     },
-    [hush, report],
+    [cancelListening, hush, report],
   );
   const stop = useCallback(() => void commands.cancelReply().catch(report), [report]);
-  /** 말풍선을 닫는다. 답변하는 중이었다면 답변도, 읽는 중이었다면 소리도 멈춘다. */
+  /** 말풍선을 닫는다. 듣거나 답변하거나 읽는 중이었다면 그것도 멈춘다. */
   const dismiss = useCallback(() => {
+    cancelListening();
     if (phase !== 'idle') stop();
     hush();
     setHovered(false);
     dispatch({ type: 'dismiss' });
-  }, [phase, stop, hush]);
+  }, [cancelListening, phase, stop, hush]);
+  /** 말을 듣고 그대로 대화로 보낸다. 알아듣지 못하면 이유를 알리고, 글로는 계속 대화할 수 있다. */
+  const talk = useCallback(() => {
+    // 캐릭터의 목소리가 마이크로 다시 들어가지 않게 먼저 조용히 한다.
+    dismiss();
+    listen().then((heard) => {
+      if (heard) send(heard);
+    }, report);
+  }, [dismiss, listen, send, report]);
 
-  return { state, settings, speaking, send, stop, hush, dismiss, setHovered, report };
+  return { state, settings, speaking, listening, send, stop, hush, dismiss, talk, setHovered, report };
 }

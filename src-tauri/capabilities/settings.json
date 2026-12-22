@@ -19,6 +19,13 @@
     "allow-delete-memory",
     "allow-clear-memories",
     "allow-synthesize-speech",
-    "allow-list-system-voices"
+    "allow-list-system-voices",
+    "allow-listen",
+    "allow-finish-listening",
+    "allow-cancel-listening",
+    "allow-list-whisper-models",
+    "allow-download-whisper-model",
+    "allow-cancel-model-download",
+    "allow-remove-whisper-model"
   ]
 }

@@ -35,6 +35,13 @@ pub fn run() {
             commands::clear_memories,
             commands::synthesize_speech,
             commands::list_system_voices,
+            commands::listen,
+            commands::finish_listening,
+            commands::cancel_listening,
+            commands::list_whisper_models,
+            commands::download_whisper_model,
+            commands::cancel_model_download,
+            commands::remove_whisper_model,
         ])
         .setup(setup)
         .run(tauri::generate_context!())

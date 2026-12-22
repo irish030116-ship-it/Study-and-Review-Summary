@@ -54,6 +54,7 @@ pub enum ErrorCode {
     VoiceServerFailed,
     MicNotFound,
     MicPermissionDenied,
+    MicMuted,
     MicFailed,
     ModelDownloadFailed,
     ModelChecksumMismatch,
@@ -103,6 +104,7 @@ impl ErrorCode {
             Self::VoiceServerFailed => "음성 서버에 문제가 생겼거나 사용 한도에 도달했어요.",
             Self::MicNotFound => "마이크를 찾지 못했어요.",
             Self::MicPermissionDenied => "마이크를 사용할 권한이 없어요.",
+            Self::MicMuted => "마이크에서 아무 소리도 들어오지 않아요.",
             Self::MicFailed => "마이크 녹음 중에 문제가 생겼어요.",
             Self::ModelDownloadFailed => "음성 인식 모델을 내려받지 못했어요.",
             Self::ModelChecksumMismatch => "내려받은 모델 파일이 손상된 것 같아서 지웠어요.",
@@ -158,6 +160,9 @@ impl ErrorCode {
             Self::MicNotFound => "마이크 연결을 확인해 주세요. 글로도 대화할 수 있어요.",
             Self::MicPermissionDenied => {
                 "Windows 설정 > 개인 정보 및 보안 > 마이크에서 데스크톱 앱의 접근을 허용해 주세요."
+            }
+            Self::MicMuted => {
+                "마이크가 음소거됐는지, Windows 설정 > 개인 정보 및 보안 > 마이크에서 막혀 있지 않은지 확인해 주세요."
             }
             Self::MicFailed => "다른 앱이 마이크를 쓰고 있는지 확인해 주세요. 글로도 대화할 수 있어요.",
             Self::ModelDownloadFailed => "인터넷 연결과 디스크 여유 공간을 확인하고 다시 시도해 주세요.",

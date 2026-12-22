@@ -115,21 +115,35 @@ export class TestApp {
     this.configure({
       llm: { provider: 'openai_compatible', baseUrl: server.url, model: 'mock-chat' },
       tts: { provider: 'openai_compatible', baseUrl: server.url },
+      stt: { provider: 'openai_compatible', baseUrl: server.url },
     });
 
-  /** 캐릭터를 눌러 말을 건다. */
-  async say(text) {
+  /** 캐릭터를 눌러 입력칸을 연다. */
+  async openInput() {
     await this.character();
     const open = await this.session.run(() => document.querySelector('.input-bar') !== null);
     if (!open) await (await this.session.find('.stage-hit')).click();
-    const field = await this.session.waitForElement('.input-bar textarea');
+    return this.session.waitForElement('.input-bar textarea');
+  }
+
+  async say(text) {
+    const field = await this.openInput();
     await field.type(text);
     await (await this.session.button('보내기')).click();
   }
 
+  /** 마이크 버튼을 누른다. */
+  async talk() {
+    await this.openInput();
+    await (await this.session.button('말로 하기')).click();
+  }
+
+  /** 말풍선의 글. 스크롤에 가려진 부분까지 읽는다. 말풍선이 없으면 빈 글이다. */
+  bubble = () => this.session.run(() => document.querySelector('.bubble-scroll')?.innerText ?? '');
+
   reply = (expected) =>
     this.session.waitFor(`답변 "${expected}"`, async () => {
-      const text = await (await this.session.find('.bubble-scroll')).text();
+      const text = await this.bubble();
       return text.includes(expected) && text;
     });
 

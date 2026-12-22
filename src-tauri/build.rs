@@ -4,6 +4,9 @@ const COMMANDS: &[&str] = &[
     "get_settings",
     "update_settings",
     "synthesize_speech",
+    "listen",
+    "finish_listening",
+    "cancel_listening",
     // 캐릭터 창
     "bootstrap",
     "send_message",
@@ -21,6 +24,10 @@ const COMMANDS: &[&str] = &[
     "delete_memory",
     "clear_memories",
     "list_system_voices",
+    "list_whisper_models",
+    "download_whisper_model",
+    "cancel_model_download",
+    "remove_whisper_model",
 ];
 
 fn main() {

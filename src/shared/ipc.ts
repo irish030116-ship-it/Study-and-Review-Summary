@@ -9,6 +9,7 @@ import type { SecretSlot } from './generated/SecretSlot';
 import type { Settings } from './generated/Settings';
 import type { SettingsTab } from './generated/SettingsTab';
 import type { Voice } from './generated/Voice';
+import type { WhisperModel } from './generated/WhisperModel';
 
 /** 설정에서 바뀐 부분만 담는다. */
 export type SettingsPatch = { [Section in keyof Settings]?: Partial<Settings[Section]> };
@@ -34,6 +35,15 @@ export const commands = {
   /** 읽을 글자가 없으면 길이가 0인 값을 돌려준다. */
   synthesizeSpeech: (text: string) => invoke<ArrayBuffer>('synthesize_speech', { text }),
   listSystemVoices: () => invoke<Voice[]>('list_system_voices'),
+  /** 말이 끝나면 들은 글을, 그만두면 `null`을 돌려준다. */
+  listen: () => invoke<string | null>('listen'),
+  finishListening: () => invoke<void>('finish_listening'),
+  cancelListening: () => invoke<void>('cancel_listening'),
+  listWhisperModels: () => invoke<WhisperModel[]>('list_whisper_models'),
+  /** 다 받으면 `true`, 도중에 취소하면 `false`를 돌려준다. */
+  downloadWhisperModel: (id: string) => invoke<boolean>('download_whisper_model', { id }),
+  cancelModelDownload: () => invoke<void>('cancel_model_download'),
+  removeWhisperModel: (id: string) => invoke<void>('remove_whisper_model', { id }),
 };
 
 const UNKNOWN_ERROR: ErrorPayload = {

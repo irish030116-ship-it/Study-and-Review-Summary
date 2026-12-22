@@ -19,7 +19,7 @@ test('기본 음성으로 읽어 주거나, 한국어 음성이 없으면 이유
   await app.say('안녕하세요');
   await app.reply('이렇게 이야기 나누니까 좋네요');
   const { frames } = await app.watchMouth();
-  const bubble = await (await app.session.find('.bubble-scroll')).text();
+  const bubble = await app.bubble();
   assert.ok(frames.length > 1 || bubble.includes('한국어 음성'), `${frames} / ${bubble}`);
 });
 

@@ -12,6 +12,12 @@ default-run = "desk-companion"
 name = "desk_companion_lib"
 crate-type = ["rlib"]
 
+[features]
+default = ["local-whisper"]
+local-whisper = ["companion-platform/local-whisper"]
+whisper-vulkan = ["companion-platform/whisper-vulkan"]
+whisper-cuda = ["companion-platform/whisper-cuda"]
+
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }
 

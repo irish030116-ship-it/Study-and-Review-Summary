@@ -1,0 +1,36 @@
+.listening {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.listening-meter {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+}
+
+.listening-meter i {
+  --reach: 0.6;
+  width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: scaleY(calc(0.18 + var(--level) * var(--reach)));
+  transition: transform 0.08s linear;
+}
+
+.listening-meter i:nth-child(2),
+.listening-meter i:nth-child(4) {
+  --reach: 0.72;
+}
+
+.listening-meter i:nth-child(3) {
+  --reach: 0.82;
+}
+
+.listening:not([data-stage='listening']) i {
+  opacity: 0.35;
+}

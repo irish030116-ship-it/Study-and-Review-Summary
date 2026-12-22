@@ -6,8 +6,20 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# 이 PC에서 돌아가는 Whisper 음성 인식. 빌드할 때 CMake와 LLVM(libclang)이 필요하다.
+local-whisper = ["dep:whisper-rs"]
+# 인식을 그래픽 카드로 빠르게 한다. 각각 Vulkan SDK나 CUDA Toolkit이 필요하다.
+whisper-vulkan = ["local-whisper", "whisper-rs/vulkan"]
+whisper-cuda = ["local-whisper", "whisper-rs/cuda"]
+
 [dependencies]
+async-trait.workspace = true
 companion-core.workspace = true
+cpal = "0.18"
+tokio = { workspace = true, features = ["io-util", "process"] }
+tracing.workspace = true
+whisper-rs = { version = "0.16", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
@@ -17,6 +29,7 @@ windows = { version = "0.62", features = [
     "Media_Core",
     "Media_SpeechSynthesis",
     "Storage_Streams",
+    "Win32_System_Threading",
 ] }
 
 [lints]

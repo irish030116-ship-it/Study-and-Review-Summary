@@ -6,9 +6,10 @@
  * - POST /v1/chat/completions : 사용자의 말에 맞는 표정과 대사를 조금씩 보낸다.
  *                               기억을 골라 달라는 요청에는 JSON 배열로 답한다.
  * - POST /v1/audio/speech     : 말소리처럼 커졌다 작아지는 1.2초짜리 소리(WAV)
+ * - POST /v1/audio/transcriptions : 녹음을 받고 정해진 말을 들은 것처럼 답한다.
  * - GET  /v1/models           : 모델 목록
  *
- * 받은 요청은 `server.chats`, `server.extractions`, `server.speeches`에 남겨서 테스트가 무엇이 전송되었는지 확인할 수 있게 한다.
+ * 받은 요청은 `server.chats`, `server.extractions`, `server.speeches`, `server.recordings`에 남겨서 테스트가 무엇이 전송되었는지 확인할 수 있게 한다.
  */
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
@@ -40,8 +41,11 @@ function replyTo(text) {
   return `{"expression":"${expression}","intensity":${intensity}}\n${line}`;
 }
 
+/** 녹음을 받으면 언제나 이렇게 들었다고 답한다. */
+export const HEARD = '내일 발표라서 걱정이에요';
+
 /** 초당 네 번 커졌다 작아지는 소리. 음절처럼 끊어져서 입이 움직이는지 확인할 수 있다. */
-function speechWav(seconds = 1.2, rate = 16_000) {
+export function speechWav(seconds = 1.2, rate = 16_000) {
   const count = Math.round(seconds * rate);
   const wav = Buffer.alloc(44 + count * 2);
   wav.write('RIFF', 0);
@@ -81,6 +85,7 @@ export async function startMockServer({ port = 0, delayMs = 12 } = {}) {
   const chats = [];
   const extractions = [];
   const speeches = [];
+  const recordings = [];
   /** 다음 대화 요청에 대신 쓸 응답. `{ status, body }` 또는 `{ text }` */
   const overrides = [];
   const speechOverrides = [];
@@ -113,6 +118,19 @@ export async function startMockServer({ port = 0, delayMs = 12 } = {}) {
     response.end(override ? '' : speechWav());
   }
 
+  async function transcribe(request, response) {
+    const body = await readBody(request);
+    const form = await new Response(body, { headers: { 'content-type': request.headers['content-type'] } });
+    const fields = await form.formData();
+    recordings.push({
+      wav: Buffer.from(await fields.get('file').arrayBuffer()),
+      language: fields.get('language'),
+      model: fields.get('model'),
+    });
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ text: HEARD }));
+  }
+
   const server = createServer((request, response) => {
     const route = `${request.method} ${new URL(request.url, 'http://mock').pathname}`;
     const handle = async () => {
@@ -121,6 +139,8 @@ export async function startMockServer({ port = 0, delayMs = 12 } = {}) {
           return chat(request, response);
         case 'POST /v1/audio/speech':
           return speech(request, response);
+        case 'POST /v1/audio/transcriptions':
+          return transcribe(request, response);
         case 'GET /v1/models':
           response.writeHead(200, { 'content-type': 'application/json' });
           return response.end(JSON.stringify({ data: [{ id: 'mock-chat' }, { id: 'mock-vision' }] }));
@@ -137,6 +157,7 @@ export async function startMockServer({ port = 0, delayMs = 12 } = {}) {
     chats,
     extractions,
     speeches,
+    recordings,
     /** 다음 대화 요청 하나에 정해진 응답을 돌려준다. */
     answerNextWith: (override) => overrides.push(override),
     failNextSpeechWith: (status) => speechOverrides.push({ status }),

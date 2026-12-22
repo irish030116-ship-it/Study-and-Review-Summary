@@ -8,4 +8,8 @@ export const events = {
   settingsTab: 'settings-tab',
   /** 대화하면서 기억이 늘거나 바뀜 */
   memoriesChanged: 'memories-changed',
+  /** 마이크로 듣는 상태. 내용은 `ListenEvent` */
+  listening: 'listening',
+  /** 음성 인식 모델을 받거나 지움. 내용은 `WhisperModel[]` */
+  whisperModels: 'whisper-models',
 } as const;

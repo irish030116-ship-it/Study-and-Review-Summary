@@ -8,7 +8,9 @@ use companion_core::memory::MemoryService;
 use companion_core::secrets::SecretStore;
 use companion_core::settings::SettingsStore;
 use companion_core::storage::Database;
+use companion_core::voice::stt::{WhisperEngine, WhisperModels};
 use companion_core::voice::tts::SystemSpeech;
+use companion_core::voice::{Listener, Microphone};
 
 /// 앱이 켜져 있는 동안 모든 창과 백그라운드 작업이 함께 쓰는 상태.
 pub struct AppState {
@@ -18,6 +20,10 @@ pub struct AppState {
     pub engine: ConversationEngine,
     pub memory: MemoryService,
     pub system_speech: Arc<dyn SystemSpeech>,
+    pub microphone: Arc<dyn Microphone>,
+    pub listener: Listener,
+    pub whisper: Arc<dyn WhisperEngine>,
+    pub whisper_models: WhisperModels,
     /// 시작할 때 생긴 문제. 캐릭터 창이 준비되면 보여 준다.
     pub startup_notices: Vec<ErrorPayload>,
 }
@@ -29,11 +35,16 @@ impl AppState {
     pub fn open(data_dir: &Path, profile: Option<&str>) -> Result<Self> {
         let (db, notice) = Database::open_or_recover(&data_dir.join("companion.db"))?;
         let db = Arc::new(db);
+        let http = HttpClients::new()?;
         Ok(Self {
             settings: SettingsStore::load(db.clone()),
             secrets: companion_platform::secret_store(profile),
             system_speech: companion_platform::system_speech(),
-            http: HttpClients::new()?,
+            microphone: companion_platform::system_microphone(),
+            listener: Listener::default(),
+            whisper: companion_platform::whisper_engine(),
+            whisper_models: WhisperModels::new(data_dir.join("models"), http.clone()),
+            http,
             memory: MemoryService::new(db.clone()),
             engine: ConversationEngine::new(db),
             startup_notices: notice.into_iter().map(ErrorPayload::from).collect(),

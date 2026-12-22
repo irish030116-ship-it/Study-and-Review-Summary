@@ -371,3 +371,58 @@ button:disabled {
 .memory-form .row {
   grid-column: 2;
 }
+
+.models {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.models li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.models li:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.models label {
+  display: flex;
+  flex: 1 1 260px;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.models input {
+  accent-color: var(--accent);
+}
+
+.models small {
+  display: block;
+  color: var(--text-soft);
+  font-size: 0.89rem;
+}
+
+.models .row {
+  align-items: center;
+}
+
+.models progress {
+  width: 110px;
+  accent-color: var(--accent);
+}
+
+.microphone-test p {
+  margin: 0;
+}

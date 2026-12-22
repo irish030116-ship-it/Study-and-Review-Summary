@@ -1,5 +1,7 @@
 //! 화면에서 부르는 명령. 여기서는 입력을 받아 각 모듈로 넘기는 일만 한다.
 
+use std::time::Duration;
+
 use companion_core::conversation::UserInput;
 use companion_core::endpoint::{Endpoint, EndpointInfo};
 use companion_core::error::{ErrorCode, ErrorPayload, SettingsTab};
@@ -8,11 +10,12 @@ use companion_core::secrets::{KeySource, KeyStatus, Secret, SecretSlot, configur
 use companion_core::settings::Settings;
 use companion_core::storage::{Memory, MemoryDraft};
 use companion_core::voice::speakable;
+use companion_core::voice::stt::{WhisperModel, create_stt};
 use companion_core::voice::tts::{Voice, create_tts, korean_voices};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::ipc::Response;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, State, WebviewWindow};
 use ts_rs::TS;
 
 use crate::state::Shared;
@@ -21,6 +24,8 @@ use crate::{turns, windows};
 type CommandResult<T = ()> = Result<T, ErrorPayload>;
 
 const SETTINGS_CHANGED_EVENT: &str = "settings-changed";
+const LISTENING_EVENT: &str = "listening";
+const WHISPER_MODELS_EVENT: &str = "whisper-models";
 
 /// 캐릭터 창이 처음 뜰 때 필요한 정보.
 #[derive(Debug, Clone, Serialize, TS)]
@@ -166,4 +171,79 @@ pub async fn synthesize_speech(state: State<'_, Shared>, text: String) -> Comman
 #[tauri::command(async)]
 pub fn list_system_voices(state: State<'_, Shared>) -> CommandResult<Vec<Voice>> {
     Ok(korean_voices(state.system_speech.as_ref())?)
+}
+
+/// 마이크를 켜고 말이 끝날 때까지 들은 다음 글로 바꿔 돌려준다. 그만두면 `null`이다.
+///
+/// 듣는 동안의 상태는 부른 창에만 이벤트로 알린다.
+#[tauri::command]
+pub async fn listen(window: WebviewWindow, state: State<'_, Shared>) -> CommandResult<Option<String>> {
+    let settings = state.settings.get();
+    let heard = async {
+        let stt = create_stt(
+            &settings,
+            state.secrets.as_ref(),
+            &state.http,
+            &state.whisper_models,
+            state.whisper.as_ref(),
+        )?;
+        let silence = Duration::from_millis(settings.stt.silence_ms.into());
+        let notify = |event| {
+            let _ = window.emit_to(window.label(), LISTENING_EVENT, event);
+        };
+        state
+            .listener
+            .listen(state.microphone.clone(), stt, silence, notify)
+            .await
+    };
+    heard.await.map_err(|error| {
+        tracing::warn!(%error, "말을 알아듣지 못했습니다");
+        error.into()
+    })
+}
+
+/// 침묵을 기다리지 않고 지금까지 들은 말을 글로 바꾼다.
+#[tauri::command]
+pub fn finish_listening(state: State<'_, Shared>) {
+    state.listener.finish();
+}
+
+#[tauri::command]
+pub fn cancel_listening(state: State<'_, Shared>) {
+    state.listener.cancel();
+}
+
+#[tauri::command]
+pub fn list_whisper_models(state: State<'_, Shared>) -> Vec<WhisperModel> {
+    state.whisper_models.list()
+}
+
+/// 다 받을 때까지 기다린다. 진행률은 목록을 통째로 보내서 알린다.
+#[tauri::command]
+pub async fn download_whisper_model(
+    app: AppHandle,
+    state: State<'_, Shared>,
+    id: String,
+) -> CommandResult<bool> {
+    let notify = || notify_whisper_models(&app, &state);
+    state.whisper_models.download(&id, notify).await.map_err(|error| {
+        tracing::warn!(%error, "음성 인식 모델을 내려받지 못했습니다");
+        error.into()
+    })
+}
+
+#[tauri::command]
+pub fn cancel_model_download(state: State<'_, Shared>) {
+    state.whisper_models.cancel_download();
+}
+
+#[tauri::command]
+pub fn remove_whisper_model(app: AppHandle, state: State<'_, Shared>, id: String) -> CommandResult {
+    state.whisper_models.remove(&id)?;
+    notify_whisper_models(&app, &state);
+    Ok(())
+}
+
+fn notify_whisper_models(app: &AppHandle, state: &Shared) {
+    let _ = app.emit(WHISPER_MODELS_EVENT, state.whisper_models.list());
 }

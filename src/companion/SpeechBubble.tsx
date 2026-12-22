@@ -1,10 +1,14 @@
 import { useEffect, useRef } from 'react';
+import { ListeningStatus } from '../listening/ListeningStatus';
+import type { Listening } from '../listening/useListening';
 import type { ErrorPayload } from '../shared/generated/ErrorPayload';
 import type { SettingsTab } from '../shared/generated/SettingsTab';
 import type { Phase } from './state';
 
 interface Props {
   phase: Phase;
+  /** 듣는 동안에는 지난 대화 대신 듣는 상태를 보여 준다. */
+  listening: Pick<Listening, 'stage' | 'level'>;
   said: string;
   reply: string;
   notice: ErrorPayload | null;
@@ -18,7 +22,7 @@ interface Props {
 }
 
 export function SpeechBubble(props: Props) {
-  const { phase, said, reply, notice, speaking, canRetry } = props;
+  const { phase, listening, said, reply, notice, speaking, canRetry } = props;
   const { onRetry, onOpenSettings, onHush, onClose, onHoverChange } = props;
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -46,6 +50,7 @@ export function SpeechBubble(props: Props) {
         </button>
       </div>
       <div className="bubble-scroll" ref={scroller} role="status" aria-busy={phase !== 'idle'}>
+        <ListeningStatus {...listening} />
         {said && <p className="bubble-said">{said}</p>}
         {phase === 'thinking' && <TypingDots />}
         {reply && <p className="bubble-reply">{reply}</p>}

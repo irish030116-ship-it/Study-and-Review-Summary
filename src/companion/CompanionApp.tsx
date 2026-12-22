@@ -18,7 +18,8 @@ const CHARACTER_LOAD_FAILED = {
 export function CompanionApp() {
   const renderer = useRef<CharacterRenderer | null>(null);
   const companion = useCompanion(renderer);
-  const { state, settings, speaking, send, stop, hush, dismiss, setHovered, report } = companion;
+  const { state, settings, speaking, listening, send, stop, hush, dismiss, talk, setHovered, report } =
+    companion;
   const [inputOpen, setInputOpen] = useState(false);
 
   const toggleInput = useCallback(() => setInputOpen((open) => !open), []);
@@ -35,9 +36,10 @@ export function CompanionApp() {
 
   return (
     <main className="companion">
-      {state.bubbleOpen && (
+      {(state.bubbleOpen || listening.stage !== 'off') && (
         <SpeechBubble
           phase={state.phase}
+          listening={listening}
           said={state.said}
           reply={state.reply}
           notice={state.notice}
@@ -60,7 +62,19 @@ export function CompanionApp() {
         onLoadFailed={() => report(CHARACTER_LOAD_FAILED)}
       />
       <div className="input-slot">
-        {inputOpen && <InputBar name={name} busy={busy} onSend={send} onStop={stop} onClose={closeInput} />}
+        {inputOpen && (
+          <InputBar
+            name={name}
+            busy={busy}
+            listening={settings.stt.provider === 'off' ? null : listening.stage}
+            onSend={send}
+            onStop={stop}
+            onListen={talk}
+            onFinishListening={listening.finish}
+            onCancelListening={listening.cancel}
+            onClose={closeInput}
+          />
+        )}
       </div>
     </main>
   );

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CharacterRenderer } from '../character/renderer';
 import type { ErrorPayload } from '../shared/generated/ErrorPayload';
+import type { ListenEvent } from '../shared/generated/ListenEvent';
 import type { TurnEvent } from '../shared/generated/TurnEvent';
 import { installFakeAudio } from '../test/fakeAudio';
 import { defaultSettings } from '../test/fixtures';
@@ -30,6 +31,8 @@ const unreachable: ErrorPayload = {
 };
 
 let synthesize: () => ArrayBuffer;
+/** 듣기를 끝낸다. */
+let heard: PromiseWithResolvers<string | null>;
 
 function start(notices: ErrorPayload[] = []) {
   mockWindows('character');
@@ -41,6 +44,9 @@ function start(notices: ErrorPayload[] = []) {
           return { settings: defaultSettings, notices };
         case 'synthesize_speech':
           return synthesize();
+        case 'listen':
+          heard = Promise.withResolvers();
+          return heard.promise;
       }
     },
     { shouldMockEvents: true },
@@ -175,4 +181,75 @@ it('목소리를 만들지 못해도 답변은 글로 보여 주고, 같은 안�
   await answer(2, '또 만났네요!');
   expect(await screen.findByText('또 만났네요!')).toBeInTheDocument();
   expect(screen.queryByText('이 PC에 한국어 음성이 설치되어 있지 않아요.')).not.toBeInTheDocument();
+});
+
+const listening = (event: ListenEvent) => act(() => emit('listening', event));
+/** 듣기가 끝난 것이 화면에 반영될 때까지 기다린다. */
+const settle = (finish: () => void) =>
+  act(() => {
+    finish();
+    return Promise.resolve();
+  });
+
+async function talk() {
+  if (!screen.queryByRole('textbox')) {
+    await userEvent.click(await screen.findByRole('button', { name: '모락에게 말 걸기' }));
+  }
+  await userEvent.click(screen.getByRole('button', { name: '말로 하기' }));
+}
+
+it('말을 알아들으면 그대로 대화로 보낸다', async () => {
+  start();
+  await talk();
+  const bubble = screen.getByRole('status');
+  expect(bubble).toHaveTextContent('마이크를 켜고 있어요');
+  await listening({ type: 'ready' });
+  await listening({ type: 'level', level: 0.7 });
+  expect(bubble).toHaveTextContent('듣고 있어요');
+  await listening({ type: 'transcribing' });
+  expect(bubble).toHaveTextContent('글로 옮기고 있어요');
+  await settle(() => heard.resolve('오늘 날씨 어때요?'));
+  expect(calls).toHaveBeenCalledWith('send_message', { text: '오늘 날씨 어때요?' });
+  expect(bubble).toHaveTextContent('오늘 날씨 어때요?');
+  expect(bubble).not.toHaveTextContent('글로 옮기고 있어요');
+});
+
+it('말을 알아듣지 못하면 이유를 알리고 글로 이어서 대화할 수 있다', async () => {
+  start();
+  await talk();
+  await settle(() =>
+    heard.reject({
+      code: 'mic_not_found',
+      message: '마이크를 찾지 못했어요.',
+      hint: '마이크 연결을 확인해 주세요. 글로도 대화할 수 있어요.',
+      settingsTab: null,
+    }),
+  );
+  expect(screen.getByRole('status')).toHaveTextContent('마이크를 찾지 못했어요.');
+  await userEvent.type(screen.getByRole('textbox'), '그럼 글로 할게요{Enter}');
+  expect(calls).toHaveBeenCalledWith('send_message', { text: '그럼 글로 할게요' });
+});
+
+it('듣는 중에 글을 보내면 듣기를 그만두고, 늦게 온 결과는 버린다', async () => {
+  start();
+  await talk();
+  await listening({ type: 'ready' });
+  const abandoned = heard;
+  await userEvent.type(screen.getByRole('textbox'), '아니에요{Enter}');
+  expect(calls).toHaveBeenCalledWith('cancel_listening', {});
+  await settle(() => abandoned.resolve('늦게 도착한 말'));
+  await listening({ type: 'transcribing' });
+  const sent = calls.mock.calls.filter(([command]) => command === 'send_message');
+  expect(sent).toEqual([['send_message', { text: '아니에요' }]]);
+  expect(screen.getByRole('status')).not.toHaveTextContent('글로 옮기고 있어요');
+});
+
+it('캐릭터가 말하는 중에 마이크를 켜면 먼저 조용히 한다', async () => {
+  start();
+  await say('안녕');
+  await answer(1, '아주 긴 이야기');
+  await vi.waitFor(() => expect(audio.isPlaying()).toBe(true));
+  await talk();
+  expect(audio.isPlaying()).toBe(false);
+  expect(screen.getByRole('status')).not.toHaveTextContent('아주 긴 이야기');
 });
