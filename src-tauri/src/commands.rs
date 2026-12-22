@@ -1,0 +1,111 @@
+//! 화면에서 부르는 명령. 여기서는 입력을 받아 각 모듈로 넘기는 일만 한다.
+
+use companion_core::conversation::UserInput;
+use companion_core::endpoint::{Endpoint, EndpointInfo};
+use companion_core::error::{ErrorCode, ErrorPayload, SettingsTab};
+use companion_core::llm::create_llm;
+use companion_core::secrets::{KeySource, KeyStatus, Secret, SecretSlot, configured_key};
+use companion_core::settings::Settings;
+use serde::Serialize;
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, State};
+use ts_rs::TS;
+
+use crate::state::Shared;
+use crate::{turns, windows};
+
+type CommandResult<T = ()> = Result<T, ErrorPayload>;
+
+const SETTINGS_CHANGED_EVENT: &str = "settings-changed";
+
+/// 캐릭터 창이 처음 뜰 때 필요한 정보.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Bootstrap {
+    pub settings: Settings,
+    /// 시작하면서 생긴 문제
+    pub notices: Vec<ErrorPayload>,
+}
+
+#[tauri::command]
+pub fn bootstrap(state: State<'_, Shared>) -> Bootstrap {
+    Bootstrap {
+        settings: state.settings.get(),
+        notices: state.startup_notices.clone(),
+    }
+}
+
+#[tauri::command]
+pub fn get_settings(state: State<'_, Shared>) -> Settings {
+    state.settings.get()
+}
+
+/// 바뀐 부분만 받아서 저장하고 모든 창에 알린다.
+#[tauri::command]
+pub fn update_settings(app: AppHandle, state: State<'_, Shared>, patch: Value) -> CommandResult<Settings> {
+    let settings = state.settings.update(&patch)?;
+    if app.emit(SETTINGS_CHANGED_EVENT, &settings).is_err() {
+        tracing::warn!("설정이 바뀐 것을 창에 알리지 못했습니다");
+    }
+    Ok(settings)
+}
+
+#[tauri::command]
+pub fn send_message(app: AppHandle, state: State<'_, Shared>, text: String) {
+    turns::start(app, state.inner().clone(), UserInput { text, screen: None });
+}
+
+#[tauri::command]
+pub fn cancel_reply(state: State<'_, Shared>) {
+    state.engine.cancel();
+}
+
+/// Windows에서는 동기 명령 안에서 창을 만들면 멈추기 때문에 비동기로 둔다.
+#[tauri::command]
+pub async fn open_settings(app: AppHandle, tab: Option<SettingsTab>) -> CommandResult {
+    windows::open_settings(&app, tab).map_err(|error| {
+        tracing::error!(%error, "설정 창을 열지 못했습니다");
+        ErrorCode::Internal.into()
+    })
+}
+
+/// 키 값은 화면으로 보내지 않고 어디에서 온 키인지만 알려 준다.
+#[tauri::command]
+pub fn key_status(state: State<'_, Shared>) -> Vec<KeyStatus> {
+    let settings = state.settings.get();
+    [SecretSlot::Llm, SecretSlot::Stt, SecretSlot::Tts]
+        .into_iter()
+        .map(|slot| KeyStatus {
+            slot,
+            source: configured_key(slot, &settings, state.secrets.as_ref())
+                .map_or(KeySource::None, |(_, source)| source),
+            env_var: slot.env_var().to_owned(),
+            persistent: state.secrets.is_persistent(),
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub fn save_api_key(state: State<'_, Shared>, slot: SecretSlot, key: String) -> CommandResult {
+    let secret = Secret::new(&key).ok_or(ErrorCode::InvalidInput)?;
+    Ok(state.secrets.set(slot, &secret)?)
+}
+
+#[tauri::command]
+pub fn delete_api_key(state: State<'_, Shared>, slot: SecretSlot) -> CommandResult {
+    Ok(state.secrets.delete(slot)?)
+}
+
+/// 대화가 어디로 전송되는지 설정 화면에 보여 줄 때 쓴다.
+#[tauri::command]
+pub fn describe_endpoint(url: String) -> CommandResult<EndpointInfo> {
+    Ok(Endpoint::parse(&url)?.info())
+}
+
+/// 서버에 연결해서 쓸 수 있는 모델 목록을 가져온다. 연결 확인을 겸한다.
+#[tauri::command]
+pub async fn list_llm_models(state: State<'_, Shared>) -> CommandResult<Vec<String>> {
+    let llm = create_llm(&state.settings.get(), state.secrets.as_ref(), &state.http)?;
+    Ok(llm.list_models().await?)
+}

@@ -9,5 +9,8 @@ publish.workspace = true
 [dependencies]
 companion-core.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
+
 [lints]
 workspace = true

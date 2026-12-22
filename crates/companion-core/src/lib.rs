@@ -4,9 +4,12 @@
 //! `companion-platform`이 구현한다. 덕분에 여기 있는 로직은 화면 없이 테스트할 수 있다.
 
 pub mod clock;
+pub mod conversation;
 pub mod emotion;
 pub mod endpoint;
 pub mod error;
+pub mod http;
+pub mod llm;
 pub mod redact;
 pub mod secrets;
 pub mod settings;

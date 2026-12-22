@@ -8,19 +8,24 @@ publish.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 regex = "1"
+# native-tls는 Windows에서 운영체제 TLS(SChannel)를 쓰므로 추가 빌드 도구가 필요 없다.
+reqwest = { version = "0.13", default-features = false, features = ["charset", "http2", "json", "multipart", "native-tls", "stream", "system-proxy"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror = "2"
 tokio.workspace = true
+tokio-util = "0.7"
 tracing.workspace = true
-ts-rs = "12"
+ts-rs.workspace = true
 url = "2"
 
 [dev-dependencies]
 tempfile = "3"
+wiremock = "0.6"
 
 [lints]
 workspace = true

@@ -25,7 +25,12 @@ export default tseslint.config(
     rules: { '@typescript-eslint/unbound-method': 'off' },
   },
   {
-    files: ['tools/**/*.mjs', 'e2e/**/*.mjs', '*.config.js'],
+    files: ['tools/**/*.mjs', '*.config.js'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // E2E에는 앱 화면 안에서 실행되는 함수가 섞여 있다.
+    files: ['e2e/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 );

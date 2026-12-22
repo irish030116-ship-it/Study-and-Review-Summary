@@ -1,3 +1,23 @@
+/// 화면에서 부를 수 있는 명령. 창마다 허용할 명령은 `capabilities/*.json`에서 고른다.
+const COMMANDS: &[&str] = &[
+    // 공통
+    "get_settings",
+    "update_settings",
+    // 캐릭터 창
+    "bootstrap",
+    "send_message",
+    "cancel_reply",
+    "open_settings",
+    // 설정 창
+    "key_status",
+    "save_api_key",
+    "delete_api_key",
+    "describe_endpoint",
+    "list_llm_models",
+];
+
 fn main() {
-    tauri_build::build()
+    let manifest = tauri_build::AppManifest::new().commands(COMMANDS);
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
+        .expect("Tauri 빌드 설정을 확인해 주세요");
 }

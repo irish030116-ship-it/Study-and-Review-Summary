@@ -60,6 +60,10 @@ pub enum ErrorCode {
     ToolFailed,
     SecretStoreFailed,
     StorageFailed,
+    /// 저장소를 열지 못해 메모리에서만 동작 중
+    StorageUnavailable,
+    /// 손상된 저장 파일을 치우고 새로 만들었다.
+    StorageRecovered,
     Internal,
 }
 
@@ -100,6 +104,10 @@ impl ErrorCode {
             Self::ToolFailed => "도구를 실행하지 못했어요.",
             Self::SecretStoreFailed => "API 키를 안전한 저장소에 저장하거나 읽지 못했어요.",
             Self::StorageFailed => "저장소를 읽거나 쓰지 못했어요.",
+            Self::StorageUnavailable => "저장소를 열지 못해서 이번 대화와 설정은 앱을 끄면 사라져요.",
+            Self::StorageRecovered => {
+                "저장 파일이 손상되어 새로 만들었어요. 이전 파일은 지우지 않고 보관해 두었어요."
+            }
             Self::Internal => "앱 안에서 예상하지 못한 문제가 생겼어요.",
         }
     }
@@ -112,7 +120,7 @@ impl ErrorCode {
             Self::LlmUnreachable => "인터넷 연결이나 로컬 LLM 서버가 켜져 있는지 확인해 주세요.",
             Self::LlmUnauthorized => "설정에서 API 키와 서버 주소를 확인해 주세요.",
             Self::LlmModelNotFound => {
-                "설정에서 모델 이름을 확인해 주세요. 로컬 서버라면 모델을 먼저 받아 두어야 해요."
+                "설정에서 모델 이름과 서버 주소를 확인해 주세요. 로컬 서버라면 모델을 먼저 받아 두어야 해요."
             }
             Self::LlmRateLimited => "잠시 뒤에 다시 시도하거나 사용 한도를 확인해 주세요.",
             Self::LlmRequestRejected => "설정에서 모델과 고급 옵션을 확인해 주세요.",
@@ -137,9 +145,11 @@ impl ErrorCode {
             Self::ScreenDisabled => "필요하면 설정의 화면 탭에서 직접 켤 수 있어요.",
             Self::ScreenCaptureFailed | Self::ScreenPreviewExpired => "다시 한 번 화면을 가져와 주세요.",
             Self::SecretStoreFailed => "환경 변수로 API 키를 넣는 방법도 있어요.",
-            Self::StorageFailed => "디스크 여유 공간과 폴더 권한을 확인해 주세요.",
+            Self::StorageFailed | Self::StorageUnavailable => "디스크 여유 공간과 폴더 권한을 확인해 주세요.",
             Self::Internal => "같은 문제가 계속되면 앱을 다시 시작해 주세요.",
-            Self::InvalidInput | Self::ToolRejected | Self::ToolFailed => return None,
+            Self::InvalidInput | Self::ToolRejected | Self::ToolFailed | Self::StorageRecovered => {
+                return None;
+            }
         })
     }
 

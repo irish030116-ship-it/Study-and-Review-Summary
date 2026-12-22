@@ -1,19 +1,264 @@
+/* 이 창은 배경화면 위에 바로 떠 있다. 어떤 배경에서도 글이 읽히도록 밝은 말풍선 하나로 통일한다. */
+:root {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 html,
 body,
 #root {
-  margin: 0;
   height: 100%;
-  background: transparent;
+  margin: 0;
   overflow: hidden;
+  background: transparent;
+  color: var(--text);
+  user-select: none;
+}
+
+.companion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  padding: 8px 10px 6px;
 }
 
 .stage {
-  position: absolute;
-  left: 50%;
-  bottom: 56px;
+  position: relative;
+  flex: none;
   width: 240px;
   height: 240px;
-  transform: translateX(-50%);
+}
+
+.stage-hit {
+  position: absolute;
+  border-radius: 45%;
   cursor: grab;
   touch-action: none;
+}
+
+.stage-hit:active {
+  cursor: grabbing;
+}
+
+.bubble {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 96px;
+  max-width: 100%;
+  min-height: 0;
+  margin-bottom: 6px;
+  border: 1.5px solid #5b4450;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(61 47 56 / 22%);
+  animation: bubble-in 0.18s ease-out;
+}
+
+.bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: calc(50% - 7px);
+  width: 13px;
+  height: 13px;
+  border: solid #5b4450;
+  border-width: 0 1.5px 1.5px 0;
+  background: var(--surface);
+  transform: rotate(45deg);
+}
+
+.bubble-scroll {
+  flex: 1;
+  max-height: 100%;
+  padding: 12px 30px 12px 16px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.bubble p {
+  margin: 0;
+}
+
+.bubble-said {
+  margin-bottom: 4px;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bubble-reply {
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.bubble-notice {
+  color: var(--text);
+}
+
+.bubble-reply + .bubble-notice {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: 0.93rem;
+}
+
+.bubble-hint {
+  color: var(--text-soft);
+  font-size: 0.9rem;
+}
+
+.bubble-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.bubble-actions button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--accent-strong);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bubble-close {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-soft);
+  font-size: 1.1rem;
+  line-height: 1;
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+.bubble:hover .bubble-close,
+.bubble-close:focus-visible {
+  opacity: 1;
+}
+
+.typing {
+  display: inline-flex;
+  gap: 5px;
+  padding: 7px 2px;
+}
+
+.typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: typing 1.1s infinite ease-in-out;
+}
+
+.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.input-slot {
+  flex: none;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 4px;
+}
+
+.input-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 5px 5px 5px 14px;
+  border: 1.5px solid #5b4450;
+  border-radius: 23px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(61 47 56 / 22%);
+  animation: bubble-in 0.18s ease-out;
+}
+
+.input-bar textarea {
+  flex: 1;
+  max-height: 92px;
+  padding: 5px 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  line-height: 1.45;
+  resize: none;
+  user-select: text;
+}
+
+.input-bar textarea::placeholder {
+  color: var(--text-soft);
+}
+
+.round-button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+
+.round-button:disabled {
+  background: var(--line);
+  cursor: default;
+}
+
+.round-button svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  .input-bar,
+  .typing i {
+    animation: none;
+  }
 }

@@ -6,6 +6,11 @@
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    "core:window:allow-start-dragging"
+    "core:window:allow-start-dragging",
+    "allow-bootstrap",
+    "allow-get-settings",
+    "allow-send-message",
+    "allow-cancel-reply",
+    "allow-open-settings"
   ]
 }

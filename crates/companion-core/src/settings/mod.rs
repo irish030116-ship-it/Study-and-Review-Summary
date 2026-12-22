@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
+use crate::endpoint::Endpoint;
 use crate::error::{AppError, ErrorCode, Result};
+use crate::secrets::SecretSlot;
 
 pub use store::SettingsStore;
 
@@ -301,6 +303,15 @@ impl Default for MemorySettings {
 }
 
 impl Settings {
+    /// 기능별로 설정한 서버 주소.
+    pub fn endpoint(&self, slot: SecretSlot) -> Result<Endpoint> {
+        Endpoint::parse(match slot {
+            SecretSlot::Llm => &self.llm.base_url,
+            SecretSlot::Stt => &self.stt.base_url,
+            SecretSlot::Tts => &self.tts.base_url,
+        })
+    }
+
     /// 바뀐 부분만 담은 JSON을 합친다. 모르는 항목은 무시하고, 형식이 틀리면 아무것도 바꾸지 않는다.
     pub fn merged(&self, patch: &Value) -> Result<Self> {
         let invalid = |detail: &str| AppError::new(ErrorCode::InvalidInput, detail.to_owned());

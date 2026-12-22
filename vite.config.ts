@@ -19,6 +19,7 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         character: fromRoot('index.html'),
+        settings: fromRoot('settings.html'),
       },
     },
   },

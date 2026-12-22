@@ -1,0 +1,9 @@
+/** Rust가 화면으로 보내는 이벤트 이름. */
+export const events = {
+  /** 대화 진행 상황. 내용은 `TurnEvent` */
+  turn: 'turn',
+  /** 설정이 바뀜. 내용은 바뀐 뒤의 전체 `Settings` */
+  settingsChanged: 'settings-changed',
+  /** 열려 있는 설정 창에 탭을 바꾸라고 알림. 내용은 `SettingsTab` */
+  settingsTab: 'settings-tab',
+} as const;

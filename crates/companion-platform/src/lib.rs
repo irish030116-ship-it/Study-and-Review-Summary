@@ -1,1 +1,8 @@
 //! 앱 감지, 음성, 화면 캡처, 자격 증명 등 운영체제 연동.
+//!
+//! 트레이트는 `companion-core`가 정의하고 여기서는 구현만 한다. 정식 대상은 Windows 11이고,
+//! 다른 운영체제용 구현은 개발과 자동 테스트를 위한 것이다.
+
+mod secrets;
+
+pub use secrets::secret_store;

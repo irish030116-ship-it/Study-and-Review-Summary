@@ -12,6 +12,7 @@ use ts_rs::TS;
 
 use crate::endpoint::Endpoint;
 use crate::error::Result;
+use crate::settings::Settings;
 
 /// 키를 쓰는 곳. 서비스마다 다른 키를 쓸 수 있다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -117,20 +118,33 @@ pub enum KeySource {
     None,
 }
 
-/// 키를 고르는 데 필요한 정보.
-pub struct KeyLookup<'a> {
+/// 설정 화면에 보여 줄 키 상태. 키 값은 담지 않는다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeyStatus {
     pub slot: SecretSlot,
+    pub source: KeySource,
+    /// 키를 대신 넣을 수 있는 환경 변수 이름
+    pub env_var: String,
+    /// 앱을 다시 켜도 저장한 키가 남아 있는지
+    pub persistent: bool,
+}
+
+/// 키를 고르는 데 필요한 정보.
+struct KeyLookup<'a> {
+    slot: SecretSlot,
     /// 키를 보낼 서버
-    pub endpoint: &'a Endpoint,
+    endpoint: &'a Endpoint,
     /// 대화(LLM)에 설정된 서버
-    pub llm_endpoint: Option<&'a Endpoint>,
+    llm_endpoint: Option<&'a Endpoint>,
 }
 
 /// 설정 화면의 키 → 전용 환경 변수 → `OPENAI_API_KEY` → 같은 서버의 LLM 키 순서로 찾는다.
 ///
 /// `OPENAI_API_KEY`는 OpenAI 서버로 보낼 때만 쓴다. 사용자가 서버 주소를 다른 곳으로
 /// 바꿨을 때 OpenAI 키가 엉뚱한 서버로 전송되는 것을 막기 위해서다.
-pub fn resolve_key(
+fn resolve_key(
     lookup: &KeyLookup<'_>,
     store: &dyn SecretStore,
     env: &dyn Fn(&str) -> Option<String>,
@@ -176,8 +190,23 @@ fn own_key(
 }
 
 /// 실제 프로세스 환경 변수를 읽는다.
-pub fn process_env(name: &str) -> Option<String> {
+fn process_env(name: &str) -> Option<String> {
     std::env::var(name).ok()
+}
+
+/// 설정에 적힌 서버로 보낼 키를 찾는다.
+pub fn configured_key(
+    slot: SecretSlot,
+    settings: &Settings,
+    store: &dyn SecretStore,
+) -> Result<(Option<Secret>, KeySource)> {
+    let llm_endpoint = settings.endpoint(SecretSlot::Llm).ok();
+    let lookup = KeyLookup {
+        slot,
+        endpoint: &settings.endpoint(slot)?,
+        llm_endpoint: llm_endpoint.as_ref(),
+    };
+    resolve_key(&lookup, store, &process_env)
 }
 
 #[cfg(test)]
