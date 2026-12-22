@@ -4,5 +4,7 @@
 //! 다른 운영체제용 구현은 개발과 자동 테스트를 위한 것이다.
 
 mod secrets;
+mod speech;
 
 pub use secrets::secret_store;
+pub use speech::system_speech;

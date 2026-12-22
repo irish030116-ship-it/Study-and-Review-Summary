@@ -11,6 +11,13 @@ companion-core.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
+# Tauri가 쓰는 버전과 맞춘다. 다르면 같은 크레이트를 두 번 컴파일한다.
+windows = { version = "0.62", features = [
+    "Foundation_Collections",
+    "Media_Core",
+    "Media_SpeechSynthesis",
+    "Storage_Streams",
+] }
 
 [lints]
 workspace = true

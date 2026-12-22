@@ -133,10 +133,17 @@ body,
   cursor: pointer;
 }
 
-.bubble-close {
+.bubble-buttons {
   position: absolute;
   top: 5px;
   right: 6px;
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.bubble-buttons button {
+  display: grid;
+  place-items: center;
   width: 22px;
   height: 22px;
   padding: 0;
@@ -150,9 +157,15 @@ body,
   cursor: pointer;
 }
 
-.bubble:hover .bubble-close,
-.bubble-close:focus-visible {
+.bubble:hover .bubble-buttons button,
+.bubble-buttons button:focus-visible {
   opacity: 1;
+}
+
+.bubble-buttons svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
 }
 
 .typing {

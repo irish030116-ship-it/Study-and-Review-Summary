@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 const SAVE_DELAY_MS = 600;
+const RANGE_SAVE_DELAY_MS = 200;
 
 interface FieldProps {
   label: string;
@@ -107,6 +108,73 @@ export function NumberField({ value, onCommit, min, max, step, optional, ...rest
         onKeyDown={(event) => event.key === 'Enter' && commit()}
       />
       {rest.hint && <p className="hint">{rest.hint}</p>}
+    </div>
+  );
+}
+
+interface RangeFieldProps extends FieldProps {
+  value: number;
+  onCommit: (value: number) => Promise<void> | void;
+  min: number;
+  max: number;
+  step: number;
+  /** 화면에 보여 줄 모양. `1.2배`, `80%` */
+  format: (value: number) => string;
+}
+
+/** 끄는 동안에는 숫자만 바꾸고, 멈추면 저장한다. */
+export function RangeField({ label, hint, value, onCommit, min, max, step, format }: RangeFieldProps) {
+  const id = useId();
+  const [draft, setDraft] = useState<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const shown = draft ?? value;
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="range">
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={shown}
+          onChange={(event) => {
+            const next = Number(event.target.value);
+            setDraft(next);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => {
+              void Promise.resolve(onCommit(next)).then(() => setDraft(null));
+            }, RANGE_SAVE_DELAY_MS);
+          }}
+        />
+        <output htmlFor={id}>{format(shown)}</output>
+      </div>
+      {hint && <p className="hint">{hint}</p>}
+    </div>
+  );
+}
+
+interface SelectFieldProps extends FieldProps {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}
+
+export function SelectField({ label, hint, value, options, onChange }: SelectFieldProps) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {hint && <p className="hint">{hint}</p>}
     </div>
   );
 }

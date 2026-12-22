@@ -23,6 +23,8 @@ export type CompanionAction =
   | { type: 'send'; text: string }
   | { type: 'turn'; event: TurnEvent }
   | { type: 'notice'; error: ErrorPayload }
+  /** 답변은 했지만 소리로 들려주지 못했다. */
+  | { type: 'voice_failed'; error: ErrorPayload }
   | { type: 'dismiss' };
 
 const CALM: Emotion = { expression: 'neutral', intensity: 0.3 };
@@ -55,6 +57,9 @@ export function companionReducer(state: CompanionState, action: CompanionAction)
       return onTurn(state, action.event);
     case 'notice':
       return { ...state, phase: 'idle', bubbleOpen: true, notice: action.error, emotion: TROUBLED };
+    case 'voice_failed':
+      // 답변을 읽는 데 방해가 되지 않게 덧붙이기만 한다. 말풍선을 닫았으면 다시 열지 않는다.
+      return state.bubbleOpen ? { ...state, notice: state.notice ?? action.error } : state;
     case 'dismiss':
       return { ...initialState, turnId: state.turnId };
   }

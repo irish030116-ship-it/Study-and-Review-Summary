@@ -48,6 +48,10 @@ pub enum ErrorCode {
     TtsKoreanVoiceMissing,
     TtsUnavailable,
     TtsFailed,
+    VoiceServerUnreachable,
+    VoiceServerUnauthorized,
+    VoiceServerRejected,
+    VoiceServerFailed,
     MicNotFound,
     MicPermissionDenied,
     MicFailed,
@@ -93,6 +97,10 @@ impl ErrorCode {
             Self::TtsKoreanVoiceMissing => "이 PC에 한국어 음성이 설치되어 있지 않아요.",
             Self::TtsUnavailable => "음성 출력을 시작하지 못했어요.",
             Self::TtsFailed => "목소리를 만들지 못했어요.",
+            Self::VoiceServerUnreachable => "음성 서버에 연결하지 못했어요.",
+            Self::VoiceServerUnauthorized => "음성 서버에 쓸 API 키가 없거나 맞지 않아요.",
+            Self::VoiceServerRejected => "음성 서버가 요청을 받아들이지 않았어요.",
+            Self::VoiceServerFailed => "음성 서버에 문제가 생겼거나 사용 한도에 도달했어요.",
             Self::MicNotFound => "마이크를 찾지 못했어요.",
             Self::MicPermissionDenied => "마이크를 사용할 권한이 없어요.",
             Self::MicFailed => "마이크 녹음 중에 문제가 생겼어요.",
@@ -137,6 +145,16 @@ impl ErrorCode {
                 "Windows 설정 > 시간 및 언어 > 음성에서 한국어 음성을 추가할 수 있어요. 답변은 글로 계속 보여 드릴게요."
             }
             Self::TtsUnavailable | Self::TtsFailed => "답변은 글로 계속 보여 드릴게요.",
+            Self::VoiceServerUnreachable => {
+                "서버가 켜져 있는지, 설정의 서버 주소가 맞는지 확인해 주세요. 글로는 계속 대화할 수 있어요."
+            }
+            Self::VoiceServerUnauthorized => {
+                "설정의 음성 탭에서 API 키를 확인해 주세요. 글로는 계속 대화할 수 있어요."
+            }
+            Self::VoiceServerRejected => {
+                "설정에서 모델과 목소리 이름을 확인해 주세요. 글로는 계속 대화할 수 있어요."
+            }
+            Self::VoiceServerFailed => "잠시 뒤에 다시 시도해 주세요. 글로는 계속 대화할 수 있어요.",
             Self::MicNotFound => "마이크 연결을 확인해 주세요. 글로도 대화할 수 있어요.",
             Self::MicPermissionDenied => {
                 "Windows 설정 > 개인 정보 및 보안 > 마이크에서 데스크톱 앱의 접근을 허용해 주세요."
@@ -172,7 +190,10 @@ impl ErrorCode {
             | Self::SttUnavailable
             | Self::TtsDisabled
             | Self::TtsKoreanVoiceMissing
-            | Self::TtsUnavailable => SettingsTab::Voice,
+            | Self::TtsUnavailable
+            | Self::VoiceServerUnreachable
+            | Self::VoiceServerUnauthorized
+            | Self::VoiceServerRejected => SettingsTab::Voice,
             Self::ScreenDisabled => SettingsTab::Screen,
             _ => return None,
         })

@@ -2,10 +2,11 @@ import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CharacterRenderer } from '../character/renderer';
 import type { ErrorPayload } from '../shared/generated/ErrorPayload';
 import type { TurnEvent } from '../shared/generated/TurnEvent';
+import { installFakeAudio } from '../test/fakeAudio';
 import { defaultSettings } from '../test/fixtures';
 import { CompanionApp } from './CompanionApp';
 
@@ -28,12 +29,19 @@ const unreachable: ErrorPayload = {
   settingsTab: 'llm',
 };
 
+let synthesize: () => ArrayBuffer;
+
 function start(notices: ErrorPayload[] = []) {
   mockWindows('character');
   mockIPC(
     (command, args) => {
       calls(command, args);
-      return command === 'bootstrap' ? { settings: defaultSettings, notices } : undefined;
+      switch (command) {
+        case 'bootstrap':
+          return { settings: defaultSettings, notices };
+        case 'synthesize_speech':
+          return synthesize();
+      }
     },
     { shouldMockEvents: true },
   );
@@ -47,7 +55,14 @@ async function say(text: string) {
   await userEvent.type(screen.getByRole('textbox'), `${text}{Enter}`);
 }
 
-beforeEach(() => vi.clearAllMocks());
+let audio: ReturnType<typeof installFakeAudio>;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  audio = installFakeAudio();
+  synthesize = () => new ArrayBuffer(8);
+});
+afterEach(() => vi.unstubAllGlobals());
 
 it('캐릭터를 눌러 말을 걸면 답변과 표정이 화면에 나온다', async () => {
   start();
@@ -101,4 +116,63 @@ it('설정에서 이름을 바꾸면 바로 반영된다', async () => {
   const character = { ...defaultSettings.character, name: '단풍' };
   await act(() => emit('settings-changed', { ...defaultSettings, character }));
   expect(screen.getByRole('button', { name: '단풍에게 말 걸기' })).toBeInTheDocument();
+});
+
+const neutral = { expression: 'neutral', intensity: 0.4 } as const;
+
+async function answer(turnId: number, text: string) {
+  await turn({ type: 'started', turnId, origin: 'chat' });
+  await turn({ type: 'completed', turnId, text, emotion: neutral, speak: true, interrupted: null });
+}
+
+const lastMouth = () => renderer.setMouthOpenness.mock.lastCall?.[0] as number | undefined;
+
+it('답변을 소리로 들려주는 동안 입이 움직이고 끝나면 멈춘다', async () => {
+  start();
+  await say('안녕');
+  await answer(1, '반가워요!');
+  expect(calls).toHaveBeenCalledWith('synthesize_speech', { text: '반가워요!' });
+  await vi.waitFor(() => expect(lastMouth()).toBeGreaterThan(0));
+  act(() => audio.finish());
+  expect(lastMouth()).toBe(0);
+  await vi.waitFor(() => {
+    expect(screen.queryByRole('button', { name: '소리 멈추기' })).not.toBeInTheDocument();
+  });
+});
+
+it('새로 말을 걸거나 소리 멈추기를 누르면 읽던 것을 멈춘다', async () => {
+  start();
+  await say('안녕');
+  await answer(1, '아주 긴 이야기');
+  await vi.waitFor(() => expect(audio.isPlaying()).toBe(true));
+  await userEvent.click(screen.getByRole('button', { name: '소리 멈추기' }));
+  expect(audio.isPlaying()).toBe(false);
+  expect(screen.getByRole('status')).toHaveTextContent('아주 긴 이야기');
+
+  await answer(2, '또 다른 이야기');
+  await vi.waitFor(() => expect(audio.isPlaying()).toBe(true));
+  await userEvent.type(screen.getByRole('textbox'), '잠깐만{Enter}');
+  expect(audio.isPlaying()).toBe(false);
+});
+
+it('목소리를 만들지 못해도 답변은 글로 보여 주고, 같은 안내는 한 번만 한다', async () => {
+  synthesize = () => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- Rust 명령이 돌려주는 오류와 같은 모양
+    throw {
+      code: 'tts_korean_voice_missing',
+      message: '이 PC에 한국어 음성이 설치되어 있지 않아요.',
+      hint: null,
+      settingsTab: 'voice',
+    };
+  };
+  start();
+  await say('안녕');
+  await answer(1, '반가워요!');
+  const bubble = await screen.findByRole('status');
+  expect(await screen.findByText('이 PC에 한국어 음성이 설치되어 있지 않아요.')).toBeInTheDocument();
+  expect(bubble).toHaveTextContent('반가워요!');
+
+  await answer(2, '또 만났네요!');
+  expect(await screen.findByText('또 만났네요!')).toBeInTheDocument();
+  expect(screen.queryByText('이 PC에 한국어 음성이 설치되어 있지 않아요.')).not.toBeInTheDocument();
 });

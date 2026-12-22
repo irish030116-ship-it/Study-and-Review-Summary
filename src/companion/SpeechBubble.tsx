@@ -8,15 +8,18 @@ interface Props {
   said: string;
   reply: string;
   notice: ErrorPayload | null;
+  speaking: boolean;
   canRetry: boolean;
   onRetry: () => void;
   onOpenSettings: (tab: SettingsTab) => void;
+  onHush: () => void;
   onClose: () => void;
   onHoverChange: (hovered: boolean) => void;
 }
 
 export function SpeechBubble(props: Props) {
-  const { phase, said, reply, notice, canRetry, onRetry, onOpenSettings, onClose, onHoverChange } = props;
+  const { phase, said, reply, notice, speaking, canRetry } = props;
+  const { onRetry, onOpenSettings, onHush, onClose, onHoverChange } = props;
   const scroller = useRef<HTMLDivElement>(null);
 
   // 글자가 늘어나면 마지막 줄이 보이게 한다.
@@ -32,9 +35,16 @@ export function SpeechBubble(props: Props) {
       onPointerEnter={() => onHoverChange(true)}
       onPointerLeave={() => onHoverChange(false)}
     >
-      <button type="button" className="bubble-close" aria-label="말풍선 닫기" onClick={onClose}>
-        ×
-      </button>
+      <div className="bubble-buttons">
+        {speaking && (
+          <button type="button" aria-label="소리 멈추기" title="소리 멈추기" onClick={onHush}>
+            <SpeakerIcon />
+          </button>
+        )}
+        <button type="button" aria-label="말풍선 닫기" onClick={onClose}>
+          ×
+        </button>
+      </div>
       <div className="bubble-scroll" ref={scroller} role="status" aria-busy={phase !== 'idle'}>
         {said && <p className="bubble-said">{said}</p>}
         {phase === 'thinking' && <TypingDots />}
@@ -74,5 +84,14 @@ function TypingDots() {
       <i />
       <i />
     </span>
+  );
+}
+
+function SpeakerIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+      <path d="M15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" />
+    </svg>
   );
 }

@@ -17,6 +17,8 @@
     "allow-add-memory",
     "allow-edit-memory",
     "allow-delete-memory",
-    "allow-clear-memories"
+    "allow-clear-memories",
+    "allow-synthesize-speech",
+    "allow-list-system-voices"
   ]
 }

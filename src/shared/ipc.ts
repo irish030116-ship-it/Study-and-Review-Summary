@@ -8,6 +8,7 @@ import type { MemoryDraft } from './generated/MemoryDraft';
 import type { SecretSlot } from './generated/SecretSlot';
 import type { Settings } from './generated/Settings';
 import type { SettingsTab } from './generated/SettingsTab';
+import type { Voice } from './generated/Voice';
 
 /** 설정에서 바뀐 부분만 담는다. */
 export type SettingsPatch = { [Section in keyof Settings]?: Partial<Settings[Section]> };
@@ -30,6 +31,9 @@ export const commands = {
   editMemory: (id: number, draft: MemoryDraft) => invoke<void>('edit_memory', { id, draft }),
   deleteMemory: (id: number) => invoke<void>('delete_memory', { id }),
   clearMemories: () => invoke<void>('clear_memories'),
+  /** 읽을 글자가 없으면 길이가 0인 값을 돌려준다. */
+  synthesizeSpeech: (text: string) => invoke<ArrayBuffer>('synthesize_speech', { text }),
+  listSystemVoices: () => invoke<Voice[]>('list_system_voices'),
 };
 
 const UNKNOWN_ERROR: ErrorPayload = {

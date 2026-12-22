@@ -117,6 +117,24 @@ h1 {
   resize: vertical;
 }
 
+.range {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.range input {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.range output {
+  min-width: 3.2em;
+  color: var(--text-soft);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .hint,
 .problem {
   margin: 6px 0 0;

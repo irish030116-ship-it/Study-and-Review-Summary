@@ -16,9 +16,10 @@ const CHARACTER_LOAD_FAILED = {
 } as const;
 
 export function CompanionApp() {
-  const { state, settings, send, stop, dismiss, setHovered, report } = useCompanion();
-  const [inputOpen, setInputOpen] = useState(false);
   const renderer = useRef<CharacterRenderer | null>(null);
+  const companion = useCompanion(renderer);
+  const { state, settings, speaking, send, stop, hush, dismiss, setHovered, report } = companion;
+  const [inputOpen, setInputOpen] = useState(false);
 
   const toggleInput = useCallback(() => setInputOpen((open) => !open), []);
   const closeInput = useCallback(() => setInputOpen(false), []);
@@ -40,9 +41,11 @@ export function CompanionApp() {
           said={state.said}
           reply={state.reply}
           notice={state.notice}
+          speaking={speaking}
           canRetry={state.retryText !== null}
           onRetry={() => state.retryText && send(state.retryText)}
           onOpenSettings={openSettings}
+          onHush={hush}
           onClose={dismiss}
           onHoverChange={setHovered}
         />

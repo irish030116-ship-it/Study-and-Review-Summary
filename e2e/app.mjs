@@ -112,7 +112,10 @@ export class TestApp {
   }
 
   connect = (server) =>
-    this.configure({ llm: { provider: 'openai_compatible', baseUrl: server.url, model: 'mock-chat' } });
+    this.configure({
+      llm: { provider: 'openai_compatible', baseUrl: server.url, model: 'mock-chat' },
+      tts: { provider: 'openai_compatible', baseUrl: server.url },
+    });
 
   /** 캐릭터를 눌러 말을 건다. */
   async say(text) {
@@ -131,6 +134,25 @@ export class TestApp {
     });
 
   expression = () => this.session.run(() => document.querySelector('.sprite').dataset.expression);
+
+  /** 입이 움직였다가 다시 다물 때까지 지켜보고, 그동안 보인 입 모양 번호를 돌려준다. */
+  watchMouth = ({ timeoutMs = 6_000 } = {}) =>
+    this.session.run(async (limit) => {
+      const frame = () =>
+        Number(document.querySelector('.sprite img[data-visible]').src.match(/mouth(\d)/)?.[1] ?? 0);
+      const seen = new Set();
+      const deadline = performance.now() + limit;
+      let closedSince = null;
+      while (performance.now() < deadline) {
+        const mouth = frame();
+        seen.add(mouth);
+        closedSince = mouth === 0 ? (closedSince ?? performance.now()) : null;
+        const settled = closedSince !== null && performance.now() - closedSince > 600;
+        if (seen.size > 1 && settled) return { frames: [...seen].sort(), closed: true };
+        await new Promise((resolve) => setTimeout(resolve, 15));
+      }
+      return { frames: [...seen].sort(), closed: frame() === 0 };
+    }, timeoutMs);
 
   logs() {
     const directory = path.join(this.dataDir, 'logs');

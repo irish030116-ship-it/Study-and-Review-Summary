@@ -3,6 +3,7 @@ const COMMANDS: &[&str] = &[
     // 공통
     "get_settings",
     "update_settings",
+    "synthesize_speech",
     // 캐릭터 창
     "bootstrap",
     "send_message",
@@ -19,6 +20,7 @@ const COMMANDS: &[&str] = &[
     "edit_memory",
     "delete_memory",
     "clear_memories",
+    "list_system_voices",
 ];
 
 fn main() {

@@ -7,8 +7,11 @@ use companion_core::llm::create_llm;
 use companion_core::secrets::{KeySource, KeyStatus, Secret, SecretSlot, configured_key};
 use companion_core::settings::Settings;
 use companion_core::storage::{Memory, MemoryDraft};
+use companion_core::voice::speakable;
+use companion_core::voice::tts::{Voice, create_tts, korean_voices};
 use serde::Serialize;
 use serde_json::Value;
+use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, State};
 use ts_rs::TS;
 
@@ -134,4 +137,33 @@ pub fn delete_memory(state: State<'_, Shared>, id: i64) -> CommandResult {
 #[tauri::command]
 pub fn clear_memories(state: State<'_, Shared>) -> CommandResult {
     Ok(state.memory.clear()?)
+}
+
+/// 글을 소리로 바꾼다. 화면은 받은 소리를 재생하면서 입을 움직인다.
+///
+/// 읽을 글자가 없으면(이모지뿐인 답 등) 빈 값을 돌려준다.
+#[tauri::command]
+pub async fn synthesize_speech(state: State<'_, Shared>, text: String) -> CommandResult<Response> {
+    let settings = state.settings.get();
+    let tts = create_tts(
+        &settings,
+        state.secrets.as_ref(),
+        &state.http,
+        &state.system_speech,
+    )?;
+    let Some(text) = speakable(&text) else {
+        return Ok(Response::new(Vec::new()));
+    };
+    match tts.synthesize(&text).await {
+        Ok(audio) => Ok(Response::new(audio)),
+        Err(error) => {
+            tracing::warn!(%error, "소리를 만들지 못했습니다");
+            Err(error.into())
+        }
+    }
+}
+
+#[tauri::command(async)]
+pub fn list_system_voices(state: State<'_, Shared>) -> CommandResult<Vec<Voice>> {
+    Ok(korean_voices(state.system_speech.as_ref())?)
 }

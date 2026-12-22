@@ -8,6 +8,7 @@ use companion_core::memory::MemoryService;
 use companion_core::secrets::SecretStore;
 use companion_core::settings::SettingsStore;
 use companion_core::storage::Database;
+use companion_core::voice::tts::SystemSpeech;
 
 /// 앱이 켜져 있는 동안 모든 창과 백그라운드 작업이 함께 쓰는 상태.
 pub struct AppState {
@@ -16,6 +17,7 @@ pub struct AppState {
     pub http: HttpClients,
     pub engine: ConversationEngine,
     pub memory: MemoryService,
+    pub system_speech: Arc<dyn SystemSpeech>,
     /// 시작할 때 생긴 문제. 캐릭터 창이 준비되면 보여 준다.
     pub startup_notices: Vec<ErrorPayload>,
 }
@@ -23,12 +25,14 @@ pub struct AppState {
 pub type Shared = Arc<AppState>;
 
 impl AppState {
-    pub fn open(data_dir: &Path, secrets: Box<dyn SecretStore>) -> Result<Self> {
+    /// `profile`은 데이터 폴더를 따로 지정했을 때의 이름이다.
+    pub fn open(data_dir: &Path, profile: Option<&str>) -> Result<Self> {
         let (db, notice) = Database::open_or_recover(&data_dir.join("companion.db"))?;
         let db = Arc::new(db);
         Ok(Self {
             settings: SettingsStore::load(db.clone()),
-            secrets,
+            secrets: companion_platform::secret_store(profile),
+            system_speech: companion_platform::system_speech(),
             http: HttpClients::new()?,
             memory: MemoryService::new(db.clone()),
             engine: ConversationEngine::new(db),

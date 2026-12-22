@@ -376,6 +376,7 @@ version = "0.1.0"
 dependencies = [
  "companion-core",
  "keyring",
+ "windows",
 ]
 
 [[package]]

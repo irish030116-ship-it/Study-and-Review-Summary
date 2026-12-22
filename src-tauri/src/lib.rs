@@ -33,6 +33,8 @@ pub fn run() {
             commands::edit_memory,
             commands::delete_memory,
             commands::clear_memories,
+            commands::synthesize_speech,
+            commands::list_system_voices,
         ])
         .setup(setup)
         .run(tauri::generate_context!())
@@ -54,7 +56,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     logging::init(&data_dir.join("logs"));
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "시작합니다");
 
-    let state = AppState::open(&data_dir, companion_platform::secret_store(profile.as_deref()))?;
+    let state = AppState::open(&data_dir, profile.as_deref())?;
     let always_on_top = state.settings.get().window.always_on_top;
     app.manage(Arc::new(state));
     windows::create_character(app.handle(), always_on_top)?;

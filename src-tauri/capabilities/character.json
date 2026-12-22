@@ -11,6 +11,7 @@
     "allow-get-settings",
     "allow-send-message",
     "allow-cancel-reply",
-    "allow-open-settings"
+    "allow-open-settings",
+    "allow-synthesize-speech"
   ]
 }
