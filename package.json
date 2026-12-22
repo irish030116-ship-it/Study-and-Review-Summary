@@ -18,7 +18,7 @@
     "tauri": "tauri",
     "doctor": "node tools/doctor.mjs",
     "art:build": "node tools/character-art/build.mjs",
-    "e2e": "node --test --test-concurrency=3 \"e2e/*.test.mjs\"",
+    "e2e": "node e2e/run.mjs",
     "mock-server": "node e2e/mock-openai-server.mjs"
   },
   "dependencies": {

@@ -3,35 +3,38 @@ import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { TestApp } from './app.mjs';
 import { startMockServer } from './mock-openai-server.mjs';
-import { openOtherApp } from './other-app.mjs';
+import { cannotUseOtherApp, openOtherApp } from './other-app.mjs';
+
+const skip = cannotUseOtherApp();
 
 let app;
 let other;
 let server;
 
 before(async () => {
+  if (skip) return;
   server = await startMockServer();
-  // 1초를 1분으로 센다.
-  app = await TestApp.launch({ COMPANION_CLOCK_SPEED: '60' });
   other = await openOtherApp();
+  // 1초를 1분으로 센다.
+  app = await TestApp.launch({ COMPANION_CLOCK_SPEED: '60', ...other.env });
 });
 after(async () => {
-  other?.close();
   await app?.close();
+  other?.close();
   await server?.close();
 });
 
 const timesSpoken = () => app.logs().split('먼저 말을 걸었습니다').length - 1;
 const status = () => app.session.run(() => window.__TAURI_INTERNALS__.invoke('proactive_status'));
 
-test('꺼 두면 어떤 앱을 쓰는지 확인하지 않는다', async () => {
+test('꺼 두면 어떤 앱을 쓰는지 확인하지 않는다', { skip }, async () => {
   await app.configure({ proactive: { enabled: false } });
   await other.focus();
   await sleep(1000);
   assert.deepEqual((await status()).apps, []);
 });
 
-test('같은 앱을 오래 쓰면 한 번 말을 걸고 쿨다운 동안 조용하다', async () => {
+test('같은 앱을 오래 쓰면 한 번 말을 걸고 쿨다운 동안 조용하다', { skip }, async () => {
   await app.configure({
     proactive: {
       enabled: true,
@@ -64,7 +67,7 @@ test('같은 앱을 오래 쓰면 한 번 말을 걸고 쿨다운 동안 조용�
   assert.notEqual(second, first);
 });
 
-test('설정에서 미리 볼 수 있다', async () => {
+test('설정에서 미리 볼 수 있다', { skip }, async () => {
   await app.configure({ proactive: { enabled: true, frequency: 'rare' } });
   const spoken = timesSpoken();
   await app.settings('proactive');
@@ -75,7 +78,7 @@ test('설정에서 미리 볼 수 있다', async () => {
   assert.equal(timesSpoken(), spoken);
 });
 
-test('켰을 때만 대화 모델로 문장을 만들고, 앱 이름을 보낸다', async () => {
+test('켰을 때만 대화 모델로 문장을 만들고, 앱 이름을 보낸다', { skip }, async () => {
   await app.connect(server);
   await app.settings('proactive');
   await (await app.session.button('지금 말 걸어 보기')).click();
