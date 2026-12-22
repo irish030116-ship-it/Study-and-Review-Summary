@@ -160,7 +160,11 @@ mod worker {
 
     fn serve(model: OsString) -> Result<(), Box<dyn std::error::Error>> {
         // 녹음하는 동안 모델을 읽어 두고 녹음이 끝나기를 기다린다.
-        let context = WhisperContext::new_with_params(model, WhisperContextParameters::default())?;
+        // whisper.cpp에 경로를 넘기면 Windows에서 컴파일러에 따라 한글 경로를 열지 못해서 직접 읽는다.
+        let file = std::fs::read(model)?;
+        let context =
+            WhisperContext::new_from_buffer_with_params(&file, WhisperContextParameters::default())?;
+        drop(file);
         let mut bytes = Vec::new();
         io::stdin().read_to_end(&mut bytes)?;
         let samples: Vec<f32> = bytes

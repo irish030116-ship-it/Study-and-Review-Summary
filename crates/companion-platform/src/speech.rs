@@ -14,7 +14,7 @@ pub fn system_speech() -> Arc<dyn SystemSpeech> {
 mod windows {
     use companion_core::error::{AppError, ErrorCode, Result};
     use companion_core::voice::tts::{SystemSpeech, Voice};
-    use windows::Media::SpeechSynthesis::{SpeechAppendedSilence, SpeechSynthesizer};
+    use windows::Media::SpeechSynthesis::{SpeechAppendedSilence, SpeechSynthesizer, VoiceInformation};
     use windows::Storage::Streams::DataReader;
     use windows::core::HSTRING;
 
@@ -31,8 +31,14 @@ mod windows {
         }
     }
 
+    /// `for`로 바로 돌면 목록을 읽지 못할 때 오류를 돌려주지 않고 패닉이 나서 하나씩 꺼낸다.
+    fn installed() -> windows::core::Result<Vec<VoiceInformation>> {
+        let voices = SpeechSynthesizer::AllVoices()?;
+        (0..voices.Size()?).map(|index| voices.GetAt(index)).collect()
+    }
+
     fn read_voices() -> windows::core::Result<Vec<Voice>> {
-        SpeechSynthesizer::AllVoices()?
+        installed()?
             .into_iter()
             .map(|voice| {
                 Ok(Voice {
@@ -46,7 +52,7 @@ mod windows {
 
     fn speak(text: &str, voice_id: &str, rate: f32) -> windows::core::Result<Vec<u8>> {
         let synthesizer = SpeechSynthesizer::new()?;
-        for voice in SpeechSynthesizer::AllVoices()? {
+        for voice in installed()? {
             if voice.Id()? == *voice_id {
                 synthesizer.SetVoice(&voice)?;
                 break;
