@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# 명령을 실행하고 결과를 GitHub 주석으로 남긴다.
+#
+#   run.sh "이름" 명령...
+#
+# 전체 로그를 열지 않아도 무엇이 통과했고 무엇이 왜 실패했는지 볼 수 있게 한다.
+set -uo pipefail
+
+title=$1
+shift
+log=$(mktemp)
+
+"$@" 2>&1 | tee "$log"
+status=${PIPESTATUS[0]}
+
+# 주석 문법에 맞게 특수 문자를 바꾼다. 색 코드는 지운다.
+escape() {
+  sed -e 's/\x1b\[[0-9;]*[A-Za-z]//g' -e 's/%/%25/g' -e 's/\r//g' | awk '{ printf "%s%%0A", $0 }'
+}
+
+if [ "$status" -eq 0 ]; then
+  summary=$(grep -E '^test result|^ *(Tests|Test Files) |^# (pass|fail|skipped)|Finished|finished' "$log" | tail -n 30 | escape)
+  echo "::notice title=통과: $title::${summary:-성공}"
+else
+  details=$({
+    grep -nE '(^|\s)(error|warning)(\[|:)|^not ok|panicked|FAILED|^  error:|Error:' "$log" | head -n 40
+    echo '--- 마지막 출력 ---'
+    tail -n 60 "$log"
+  } | cut -c 1-400 | escape)
+  echo "::error title=실패: $title::$details"
+fi
+exit "$status"

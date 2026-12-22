@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  web:
+    name: 화면 (타입, 린트, 테스트)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: .github/scripts/run.sh "타입 검사" npm run typecheck
+      - run: .github/scripts/run.sh "린트" npm run lint
+      - run: .github/scripts/run.sh "화면 테스트" npm test
+
+  windows:
+    name: Windows (빌드, 테스트, 실제 앱)
+    runs-on: windows-latest
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+      - run: rustup component add clippy
+      - run: npm ci
+      - run: npm run build
+      - run: .github/scripts/run.sh "clippy" cargo clippy --workspace --all-targets -- -D warnings
+      - run: .github/scripts/run.sh "Rust 테스트" cargo test --workspace
+      - run: .github/scripts/run.sh "앱 빌드(디버그)" npx tauri build --debug --no-bundle
+      - run: command -v tauri-driver || cargo install tauri-driver --locked
+      - name: 실제 앱 E2E
+        run: NATIVE_DRIVER="$EDGEWEBDRIVER\\msedgedriver.exe" .github/scripts/run.sh "실제 앱 E2E" npm run e2e
