@@ -5,6 +5,7 @@ import type { SettingsTab } from '../shared/generated/SettingsTab';
 import { useTauriEvent } from '../shared/useTauriEvent';
 import { CharacterTab } from './tabs/CharacterTab';
 import { LlmTab } from './tabs/LlmTab';
+import { MemoryTab } from './tabs/MemoryTab';
 import { useSettings, type UpdateSettings } from './useSettings';
 
 export interface TabProps {
@@ -15,6 +16,7 @@ export interface TabProps {
 const TABS: { id: SettingsTab; label: string; content: ComponentType<TabProps> }[] = [
   { id: 'character', label: '캐릭터', content: CharacterTab },
   { id: 'llm', label: '대화 모델', content: LlmTab },
+  { id: 'memory', label: '기억', content: MemoryTab },
 ];
 
 export function SettingsApp() {

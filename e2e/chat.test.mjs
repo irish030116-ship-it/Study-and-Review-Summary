@@ -39,7 +39,7 @@ test('설정 창에서 서버와 모델과 API 키를 넣으면 그 서버로 �
   await app.reply('저도 같이 기뻐요');
   assert.equal(await app.expression(), 'joy');
 
-  const { authorization, body } = server.requests.at(-1);
+  const { authorization, body } = server.chats.at(-1);
   assert.equal(authorization, 'Bearer test-key-123456');
   assert.equal(body.model, 'mock-chat');
   assert.equal(body.stream, true);
@@ -80,7 +80,7 @@ test('앱을 다시 켜도 설정과 대화가 이어진다', async () => {
   await app.session.waitForElement("[aria-label='단풍에게 말 걸기']");
   await app.say('내가 아까 뭐라고 했는지 기억해?');
   await app.reply('듣고 있어요');
-  const { messages } = server.requests.at(-1).body;
+  const { messages } = server.chats.at(-1).body;
   assert.ok(messages.some(({ content }) => content.includes('드디어 시험에 합격했어요')));
   assert.match(messages[0].content, /단풍/);
 });

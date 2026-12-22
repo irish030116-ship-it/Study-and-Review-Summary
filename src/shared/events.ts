@@ -6,4 +6,6 @@ export const events = {
   settingsChanged: 'settings-changed',
   /** 열려 있는 설정 창에 탭을 바꾸라고 알림. 내용은 `SettingsTab` */
   settingsTab: 'settings-tab',
+  /** 대화하면서 기억이 늘거나 바뀜 */
+  memoriesChanged: 'memories-changed',
 } as const;

@@ -28,6 +28,11 @@ pub fn run() {
             commands::delete_api_key,
             commands::describe_endpoint,
             commands::list_llm_models,
+            commands::list_memories,
+            commands::add_memory,
+            commands::edit_memory,
+            commands::delete_memory,
+            commands::clear_memories,
         ])
         .setup(setup)
         .run(tauri::generate_context!())

@@ -12,6 +12,11 @@
     "allow-save-api-key",
     "allow-delete-api-key",
     "allow-describe-endpoint",
-    "allow-list-llm-models"
+    "allow-list-llm-models",
+    "allow-list-memories",
+    "allow-add-memory",
+    "allow-edit-memory",
+    "allow-delete-memory",
+    "allow-clear-memories"
   ]
 }

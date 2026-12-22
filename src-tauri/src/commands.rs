@@ -6,6 +6,7 @@ use companion_core::error::{ErrorCode, ErrorPayload, SettingsTab};
 use companion_core::llm::create_llm;
 use companion_core::secrets::{KeySource, KeyStatus, Secret, SecretSlot, configured_key};
 use companion_core::settings::Settings;
+use companion_core::storage::{Memory, MemoryDraft};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
@@ -108,4 +109,29 @@ pub fn describe_endpoint(url: String) -> CommandResult<EndpointInfo> {
 pub async fn list_llm_models(state: State<'_, Shared>) -> CommandResult<Vec<String>> {
     let llm = create_llm(&state.settings.get(), state.secrets.as_ref(), &state.http)?;
     Ok(llm.list_models().await?)
+}
+
+#[tauri::command]
+pub fn list_memories(state: State<'_, Shared>) -> CommandResult<Vec<Memory>> {
+    Ok(state.memory.list()?)
+}
+
+#[tauri::command]
+pub fn add_memory(state: State<'_, Shared>, draft: MemoryDraft) -> CommandResult<Memory> {
+    Ok(state.memory.add(draft)?)
+}
+
+#[tauri::command]
+pub fn edit_memory(state: State<'_, Shared>, id: i64, draft: MemoryDraft) -> CommandResult {
+    Ok(state.memory.edit(id, draft)?)
+}
+
+#[tauri::command]
+pub fn delete_memory(state: State<'_, Shared>, id: i64) -> CommandResult {
+    Ok(state.memory.delete(id)?)
+}
+
+#[tauri::command]
+pub fn clear_memories(state: State<'_, Shared>) -> CommandResult {
+    Ok(state.memory.clear()?)
 }

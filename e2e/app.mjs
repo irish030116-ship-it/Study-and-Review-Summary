@@ -102,6 +102,18 @@ export class TestApp {
     await this.session.switchToWindow('settings.html');
   };
 
+  /** 설정을 바꾼다. 화면을 하나씩 누르는 대신 설정 창에 허용된 명령을 바로 부른다. */
+  async configure(patch) {
+    await this.settings('character');
+    await this.session.run(
+      (value) => window.__TAURI_INTERNALS__.invoke('update_settings', { patch: value }),
+      patch,
+    );
+  }
+
+  connect = (server) =>
+    this.configure({ llm: { provider: 'openai_compatible', baseUrl: server.url, model: 'mock-chat' } });
+
   /** 캐릭터를 눌러 말을 건다. */
   async say(text) {
     await this.character();

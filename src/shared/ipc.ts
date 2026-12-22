@@ -3,6 +3,8 @@ import type { Bootstrap } from './generated/Bootstrap';
 import type { EndpointInfo } from './generated/EndpointInfo';
 import type { ErrorPayload } from './generated/ErrorPayload';
 import type { KeyStatus } from './generated/KeyStatus';
+import type { Memory } from './generated/Memory';
+import type { MemoryDraft } from './generated/MemoryDraft';
 import type { SecretSlot } from './generated/SecretSlot';
 import type { Settings } from './generated/Settings';
 import type { SettingsTab } from './generated/SettingsTab';
@@ -23,6 +25,11 @@ export const commands = {
   deleteApiKey: (slot: SecretSlot) => invoke<void>('delete_api_key', { slot }),
   describeEndpoint: (url: string) => invoke<EndpointInfo>('describe_endpoint', { url }),
   listLlmModels: () => invoke<string[]>('list_llm_models'),
+  listMemories: () => invoke<Memory[]>('list_memories'),
+  addMemory: (draft: MemoryDraft) => invoke<Memory>('add_memory', { draft }),
+  editMemory: (id: number, draft: MemoryDraft) => invoke<void>('edit_memory', { id, draft }),
+  deleteMemory: (id: number) => invoke<void>('delete_memory', { id }),
+  clearMemories: () => invoke<void>('clear_memories'),
 };
 
 const UNKNOWN_ERROR: ErrorPayload = {

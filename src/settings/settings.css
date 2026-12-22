@@ -100,7 +100,8 @@ h1 {
 
 .field input:not([type='checkbox'], [type='radio'], [type='range']),
 .field textarea,
-.field select {
+.field select,
+.memory-form :is(input, select) {
   width: 100%;
   padding: 9px 12px;
   border: 1px solid var(--line);
@@ -288,4 +289,67 @@ button:disabled {
 .chips button {
   padding: 5px 11px;
   font-size: 0.89rem;
+}
+
+.section button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.memory-group {
+  margin: 0 0 20px;
+}
+
+.memory-group h3 {
+  margin: 0 0 6px;
+  color: var(--text-soft);
+  font-size: 0.89rem;
+  font-weight: 600;
+}
+
+.memory-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory-group li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.memory-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.memory-row p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+.memory-row small {
+  display: block;
+  color: var(--text-soft);
+}
+
+.memory-form {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.memory-form .row {
+  grid-column: 2;
 }

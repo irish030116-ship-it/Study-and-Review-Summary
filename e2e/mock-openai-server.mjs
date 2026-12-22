@@ -4,9 +4,10 @@
  *   node e2e/mock-openai-server.mjs [포트]
  *
  * - POST /v1/chat/completions : 사용자의 말에 맞는 표정과 대사를 조금씩 보낸다.
+ *                               기억을 골라 달라는 요청에는 JSON 배열로 답한다.
  * - GET  /v1/models           : 모델 목록
  *
- * 받은 요청은 `server.requests`에 남겨서 테스트가 무엇이 전송되었는지 확인할 수 있게 한다.
+ * 받은 요청은 `server.chats`와 `server.extractions`에 남겨서 테스트가 무엇이 전송되었는지 확인할 수 있게 한다.
  */
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
@@ -18,6 +19,15 @@ const RULES = [
   [/힘들|걱정/, 'worry', 0.8, '많이 힘드셨겠어요. 천천히 이야기해 주세요.'],
   [/귀여워|좋아해/, 'shy', 0.8, '그렇게 말씀하시면 부끄러워요….'],
 ];
+
+/** 모델이 골라낸 기억이라고 할 내용 */
+const MEMORIES = [
+  [/매운/, { kind: 'preference', content: '매운 음식을 못 먹는다', due: null, importance: 0.7 }],
+  [/재즈/, { kind: 'preference', content: '재즈를 좋아한다', due: null, importance: 0.6 }],
+];
+
+const extractFrom = (text) =>
+  JSON.stringify(MEMORIES.filter(([pattern]) => pattern.test(text)).map(([, memory]) => memory));
 
 function replyTo(text) {
   const [, expression, intensity, line] = RULES.find(([pattern]) => pattern.test(text)) ?? [
@@ -43,19 +53,22 @@ async function readBody(request) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function startMockServer({ port = 0, delayMs = 12 } = {}) {
-  const requests = [];
+  const chats = [];
+  const extractions = [];
   /** 다음 대화 요청에 대신 쓸 응답. `{ status, body }` 또는 `{ text }` */
   const overrides = [];
 
   async function chat(request, response) {
     const body = JSON.parse((await readBody(request)).toString('utf8'));
-    requests.push({ path: request.url, authorization: request.headers.authorization, body });
-    const override = overrides.shift();
+    const extraction = body.messages[0].content.includes('JSON 배열');
+    (extraction ? extractions : chats).push({ authorization: request.headers.authorization, body });
+    const override = extraction ? undefined : overrides.shift();
     if (override?.status) {
       response.writeHead(override.status, { 'content-type': 'application/json' });
       return response.end(JSON.stringify(override.body ?? { error: { message: 'mock error' } }));
     }
-    const text = override?.text ?? replyTo(lastUserText(body.messages));
+    const said = lastUserText(body.messages);
+    const text = override?.text ?? (extraction ? extractFrom(said) : replyTo(said));
     response.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8' });
     for (const piece of text.match(/[\s\S]{1,3}/gu) ?? []) {
       if (response.destroyed) return;
@@ -84,7 +97,8 @@ export async function startMockServer({ port = 0, delayMs = 12 } = {}) {
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
   return {
     url: `http://127.0.0.1:${server.address().port}/v1`,
-    requests,
+    chats,
+    extractions,
     /** 다음 대화 요청 하나에 정해진 응답을 돌려준다. */
     answerNextWith: (override) => overrides.push(override),
     close: () => {

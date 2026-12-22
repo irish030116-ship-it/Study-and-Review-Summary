@@ -58,6 +58,7 @@ pub enum ErrorCode {
     ScreenPreviewExpired,
     ToolRejected,
     ToolFailed,
+    MemorySensitive,
     SecretStoreFailed,
     StorageFailed,
     /// 저장소를 열지 못해 메모리에서만 동작 중
@@ -102,6 +103,7 @@ impl ErrorCode {
             Self::ScreenPreviewExpired => "화면 미리보기가 만료되었어요.",
             Self::ToolRejected => "확인을 받지 못해서 실행하지 않았어요.",
             Self::ToolFailed => "도구를 실행하지 못했어요.",
+            Self::MemorySensitive => "비밀번호나 신분증 번호 같은 정보는 안전을 위해 기억하지 않아요.",
             Self::SecretStoreFailed => "API 키를 안전한 저장소에 저장하거나 읽지 못했어요.",
             Self::StorageFailed => "저장소를 읽거나 쓰지 못했어요.",
             Self::StorageUnavailable => "저장소를 열지 못해서 이번 대화와 설정은 앱을 끄면 사라져요.",
@@ -147,9 +149,11 @@ impl ErrorCode {
             Self::SecretStoreFailed => "환경 변수로 API 키를 넣는 방법도 있어요.",
             Self::StorageFailed | Self::StorageUnavailable => "디스크 여유 공간과 폴더 권한을 확인해 주세요.",
             Self::Internal => "같은 문제가 계속되면 앱을 다시 시작해 주세요.",
-            Self::InvalidInput | Self::ToolRejected | Self::ToolFailed | Self::StorageRecovered => {
-                return None;
-            }
+            Self::InvalidInput
+            | Self::ToolRejected
+            | Self::ToolFailed
+            | Self::MemorySensitive
+            | Self::StorageRecovered => return None,
         })
     }
 

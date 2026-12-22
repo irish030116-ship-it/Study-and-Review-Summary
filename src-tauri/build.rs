@@ -14,6 +14,11 @@ const COMMANDS: &[&str] = &[
     "delete_api_key",
     "describe_endpoint",
     "list_llm_models",
+    "list_memories",
+    "add_memory",
+    "edit_memory",
+    "delete_memory",
+    "clear_memories",
 ];
 
 fn main() {

@@ -257,6 +257,7 @@ impl ConversationEngine {
                 character: &context.settings.character,
                 now: context.now,
                 memories: context.memories,
+                can_remember: context.settings.memory.enabled,
                 screen_shared: input.screen.is_some(),
             }),
         )];
