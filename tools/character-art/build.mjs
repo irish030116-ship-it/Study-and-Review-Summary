@@ -74,7 +74,10 @@ async function buildIconSource() {
     .toBuffer();
   await mkdir(path.dirname(iconSource), { recursive: true });
   // 둥근 사각형 밖으로 나간 부분을 잘라낸다.
-  await sharp(layered).composite([{ input: plate('#fff'), blend: 'dest-in' }]).png().toFile(iconSource);
+  await sharp(layered)
+    .composite([{ input: plate('#fff'), blend: 'dest-in' }])
+    .png()
+    .toFile(iconSource);
 }
 
 const count = await buildPack();

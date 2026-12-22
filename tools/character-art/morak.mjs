@@ -103,7 +103,8 @@ const paw = (cx, cy, rotation) =>
             transform="rotate(${rotation} ${cx} ${cy})"/>`;
 
 // 목도리 밑에서 뻗어 나오는 팔. 두꺼운 외곽선 위에 살색 선을 덧그려 이어진 모양을 만든다.
-const arm = (d) => `<path d="${d}" fill="none" ${stroke(42)}/><path d="${d}" fill="none" ${stroke(28, '#ffe6d6')}/>`;
+const arm = (d) =>
+  `<path d="${d}" fill="none" ${stroke(42)}/><path d="${d}" fill="none" ${stroke(28, '#ffe6d6')}/>`;
 
 const hands = {
   down: { back: '', front: paw(168, 428, 24) + paw(344, 432, -24) },
@@ -202,8 +203,16 @@ function openMouth(cy, w, h, { flatTop = false } = {}) {
 const line = (d) => `<path d="${d}" fill="none" ${stroke(7)}/>`;
 
 const mouths = {
-  smile: [line('M236 308 Q256 326 276 308'), openMouth(316, 16, 14, { flatTop: true }), openMouth(320, 22, 25, { flatTop: true })],
-  grin: [line('M222 302 Q256 340 290 302'), openMouth(318, 28, 20, { flatTop: true }), openMouth(322, 36, 36, { flatTop: true })],
+  smile: [
+    line('M236 308 Q256 326 276 308'),
+    openMouth(316, 16, 14, { flatTop: true }),
+    openMouth(320, 22, 25, { flatTop: true }),
+  ],
+  grin: [
+    line('M222 302 Q256 340 290 302'),
+    openMouth(318, 28, 20, { flatTop: true }),
+    openMouth(322, 36, 36, { flatTop: true }),
+  ],
   gasp: [openMouth(320, 9, 9), openMouth(321, 13, 15), openMouth(322, 18, 23)],
   drowsy: [line('M240 314 Q248 308 256 314 Q264 320 272 314'), openMouth(318, 11, 9), openMouth(320, 17, 17)],
   frown: [line('M236 322 Q246 310 256 318 Q266 326 276 314'), openMouth(320, 13, 10), openMouth(322, 18, 18)],
@@ -236,12 +245,56 @@ const effects = {
 // ---------------------------------------------------------------- 표정 조합
 
 export const EXPRESSIONS = {
-  neutral: { eyes: both((x, y) => openEye(x, y)), brows: 'calm', mouth: 'smile', hands: 'down', cheek: 1, effect: 'none' },
-  joy: { eyes: both((x, y) => arcUp(x, y)), brows: 'raised', mouth: 'grin', hands: 'up', cheek: 1.25, effect: 'sparkles', noBlink: true },
-  surprise: { eyes: both((x, y) => roundEye(x, y)), brows: 'raised', mouth: 'gasp', hands: 'up', cheek: 0.9, effect: 'bang' },
-  sleepy: { eyes: both((x, y) => sleepyEye(x, y)), brows: 'droop', mouth: 'drowsy', hands: 'down', cheek: 1, effect: 'zzz' },
-  worry: { eyes: both((x, y) => openEye(x, y, { rx: 23, ry: 29, dy: 4 })), brows: 'worried', mouth: 'frown', hands: 'clasp', cheek: 0.8, effect: 'sweat' },
-  shy: { eyes: both((x, y) => openEye(x, y, { rx: 23, ry: 28, dx: 9, dy: 6 })), brows: 'shy', mouth: 'pursed', hands: 'cheeks', cheek: 1.6, effect: 'none', lines: true },
+  neutral: {
+    eyes: both((x, y) => openEye(x, y)),
+    brows: 'calm',
+    mouth: 'smile',
+    hands: 'down',
+    cheek: 1,
+    effect: 'none',
+  },
+  joy: {
+    eyes: both((x, y) => arcUp(x, y)),
+    brows: 'raised',
+    mouth: 'grin',
+    hands: 'up',
+    cheek: 1.25,
+    effect: 'sparkles',
+    noBlink: true,
+  },
+  surprise: {
+    eyes: both((x, y) => roundEye(x, y)),
+    brows: 'raised',
+    mouth: 'gasp',
+    hands: 'up',
+    cheek: 0.9,
+    effect: 'bang',
+  },
+  sleepy: {
+    eyes: both((x, y) => sleepyEye(x, y)),
+    brows: 'droop',
+    mouth: 'drowsy',
+    hands: 'down',
+    cheek: 1,
+    effect: 'zzz',
+  },
+  worry: {
+    eyes: both((x, y) => openEye(x, y, { rx: 23, ry: 29, dy: 4 })),
+    brows: 'worried',
+    mouth: 'frown',
+    hands: 'clasp',
+    cheek: 0.8,
+    effect: 'sweat',
+  },
+  shy: {
+    eyes: both((x, y) => openEye(x, y, { rx: 23, ry: 28, dx: 9, dy: 6 })),
+    brows: 'shy',
+    mouth: 'pursed',
+    hands: 'cheeks',
+    cheek: 1.6,
+    effect: 'none',
+    lines: true,
+  },
 };
 
 const closedEyes = both((x, y) => arcDown(x, y + 4));

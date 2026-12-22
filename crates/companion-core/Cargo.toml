@@ -7,8 +7,20 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+async-trait.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+regex = "1"
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde.workspace = true
+serde_json.workspace = true
+thiserror = "2"
+tokio.workspace = true
+tracing.workspace = true
 ts-rs = "12"
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true
