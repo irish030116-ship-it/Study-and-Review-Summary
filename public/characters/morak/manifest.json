@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "id": "morak",
+  "name": "모락",
+  "description": "따뜻한 찻잔에서 피어오른 김이 목도리를 두른 오리지널 캐릭터",
+  "renderer": "sprite",
+  "sprite": {
+    "canvas": {
+      "width": 512,
+      "height": 512
+    },
+    "hitArea": {
+      "x": 0.12,
+      "y": 0.04,
+      "width": 0.76,
+      "height": 0.94
+    },
+    "frames": {
+      "neutral": {
+        "mouth": [
+          "neutral-mouth0.png",
+          "neutral-mouth1.png",
+          "neutral-mouth2.png"
+        ],
+        "blink": "neutral-blink.png"
+      },
+      "joy": {
+        "mouth": [
+          "joy-mouth0.png",
+          "joy-mouth1.png",
+          "joy-mouth2.png"
+        ]
+      },
+      "surprise": {
+        "mouth": [
+          "surprise-mouth0.png",
+          "surprise-mouth1.png",
+          "surprise-mouth2.png"
+        ],
+        "blink": "surprise-blink.png"
+      },
+      "sleepy": {
+        "mouth": [
+          "sleepy-mouth0.png",
+          "sleepy-mouth1.png",
+          "sleepy-mouth2.png"
+        ],
+        "blink": "sleepy-blink.png"
+      },
+      "worry": {
+        "mouth": [
+          "worry-mouth0.png",
+          "worry-mouth1.png",
+          "worry-mouth2.png"
+        ],
+        "blink": "worry-blink.png"
+      },
+      "shy": {
+        "mouth": [
+          "shy-mouth0.png",
+          "shy-mouth1.png",
+          "shy-mouth2.png"
+        ],
+        "blink": "shy-blink.png"
+      }
+    }
+  }
+}

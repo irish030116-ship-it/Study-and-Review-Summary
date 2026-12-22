@@ -1,1 +1,5 @@
-# Study-and-Review-Summary
+# Desk Companion
+
+Windows 11에서 실행되는 한국어 AI 데스크톱 컴패니언입니다. 화면 한쪽에 투명 배경의 캐릭터가 머물며 텍스트와 음성으로 대화합니다.
+
+> 1차 MVP를 만드는 중입니다. 진행 상황은 [개발 기록](docs/DEVLOG.md)에 있습니다.

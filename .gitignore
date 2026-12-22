@@ -1,0 +1,26 @@
+# 빌드 결과물
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+src-tauri/gen/
+
+# 비밀 값과 로컬 데이터 (절대 커밋하지 않는다)
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+
+# 테스트 결과물
+e2e/output/
+coverage/
+
+# 편집기와 OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log

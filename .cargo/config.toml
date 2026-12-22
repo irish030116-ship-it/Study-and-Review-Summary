@@ -1,0 +1,8 @@
+[env]
+# whisper.cpp(ggml)는 기본값으로 "빌드한 PC"의 CPU 명령어(AVX-512 등)를 그대로 쓴다.
+# CI에서 만든 설치 파일이 다른 PC에서 강제 종료되지 않도록 AVX2 기준으로 고정한다.
+GGML_NATIVE = "OFF"
+
+# Rust 타입에서 TypeScript 타입을 만들어 두는 위치(cargo test 때 갱신된다).
+TS_RS_EXPORT_DIR = { value = "src/shared/generated", relative = true }
+TS_RS_LARGE_INT = "number"

@@ -1,0 +1,13 @@
+[package]
+name = "companion-platform"
+description = "앱 감지, 음성, 화면 캡처, 자격 증명 등 운영체제 연동"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+companion-core.workspace = true
+
+[lints]
+workspace = true

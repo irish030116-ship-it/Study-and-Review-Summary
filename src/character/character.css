@@ -1,0 +1,80 @@
+.sprite {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 96%;
+  animation: sprite-breathe 3.6s ease-in-out infinite;
+  --intensity: 0.5;
+}
+
+.sprite img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  user-select: none;
+  pointer-events: none;
+}
+
+.sprite img[data-visible] {
+  visibility: visible;
+}
+
+@keyframes sprite-breathe {
+  50% {
+    transform: scale(1.006, 0.988);
+  }
+}
+
+/* 표정이 바뀔 때 한 번 재생하는 몸짓 */
+.sprite[data-reacting] {
+  animation:
+    sprite-breathe 3.6s ease-in-out infinite,
+    sprite-nod 0.42s ease-out 1;
+}
+
+.sprite[data-reacting][data-expression='joy'],
+.sprite[data-reacting][data-expression='surprise'] {
+  animation:
+    sprite-breathe 3.6s ease-in-out infinite,
+    sprite-hop 0.48s ease-out 1;
+}
+
+.sprite[data-reacting][data-expression='shy'],
+.sprite[data-reacting][data-expression='worry'] {
+  animation:
+    sprite-breathe 3.6s ease-in-out infinite,
+    sprite-sway 0.7s ease-in-out 1;
+}
+
+@keyframes sprite-nod {
+  40% {
+    transform: scale(1.02, calc(1 - 0.06 * var(--intensity)));
+  }
+}
+
+@keyframes sprite-hop {
+  20% {
+    transform: scale(1.03, 0.95);
+  }
+  50% {
+    transform: translateY(calc(-9% * var(--intensity))) scale(0.99, 1.02);
+  }
+}
+
+@keyframes sprite-sway {
+  25% {
+    transform: rotate(calc(3deg * var(--intensity)));
+  }
+  75% {
+    transform: rotate(calc(-3deg * var(--intensity)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sprite,
+  .sprite[data-reacting] {
+    animation: none;
+  }
+}

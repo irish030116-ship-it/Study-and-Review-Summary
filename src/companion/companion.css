@@ -1,0 +1,19 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+.stage {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  width: 240px;
+  height: 240px;
+  transform: translateX(-50%);
+  cursor: grab;
+  touch-action: none;
+}
