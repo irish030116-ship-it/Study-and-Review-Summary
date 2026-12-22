@@ -42,6 +42,7 @@ pub async fn compose(
         ],
         temperature: settings.llm.temperature,
         max_output_tokens: settings.llm.max_output_tokens,
+        think: false,
     };
     let answer = tokio::time::timeout(TIME_LIMIT, llm.complete(&request))
         .await

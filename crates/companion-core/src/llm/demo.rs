@@ -138,6 +138,7 @@ mod tests {
             messages: vec![ChatMessage::new(Role::User, text)],
             temperature: None,
             max_output_tokens: None,
+            think: false,
         };
         let raw = llm.complete(&request).await.unwrap();
         let mut parser = ReplyParser::default();

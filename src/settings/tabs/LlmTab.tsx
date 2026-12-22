@@ -3,7 +3,7 @@ import type { LlmProviderKind } from '../../shared/generated/LlmProviderKind';
 import { commands, toErrorPayload } from '../../shared/ipc';
 import { ApiKeyField } from '../ApiKeyField';
 import { EndpointField, type EndpointPreset } from '../EndpointField';
-import { Choice, NumberField, Section, TextField } from '../fields';
+import { Choice, NumberField, Section, TextField, Toggle } from '../fields';
 import type { TabProps } from '../SettingsApp';
 
 const PROVIDERS: { value: LlmProviderKind; label: string; description: string }[] = [
@@ -106,6 +106,12 @@ export function LlmTab({ settings, update }: TabProps) {
           </Section>
           <details className="section">
             <summary>고급 옵션</summary>
+            <Toggle
+              label="답하기 전에 생각하기"
+              hint="생각하는 과정이 있는 모델이 더 깊이 생각하는 대신 첫 마디가 늦어져요. 이 과정을 끌 수 없는 모델도 있어요."
+              checked={llm.think}
+              onChange={(think) => void update({ llm: { think } })}
+            />
             <NumberField
               label="온도"
               value={llm.temperature}

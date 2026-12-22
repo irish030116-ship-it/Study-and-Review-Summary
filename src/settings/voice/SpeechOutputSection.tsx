@@ -5,7 +5,7 @@ import type { Voice } from '../../shared/generated/Voice';
 import { commands, toErrorPayload } from '../../shared/ipc';
 import { useSpeech } from '../../speech/useSpeech';
 import { ApiKeyField } from '../ApiKeyField';
-import { EndpointField, type EndpointPreset } from '../EndpointField';
+import { EndpointField } from '../EndpointField';
 import { Choice, RangeField, Section, SelectField, TextField } from '../fields';
 import type { TabProps } from '../SettingsApp';
 
@@ -23,7 +23,7 @@ const PROVIDERS: { value: TtsProviderKind; label: string; description: string }[
   { value: 'off', label: '소리 끄기', description: '답변을 글로만 보여 줘요.' },
 ];
 
-const PRESETS: EndpointPreset[] = [{ label: 'OpenAI', url: 'https://api.openai.com/v1' }];
+const SERVER_DEFAULT = '비워 두면 서버 기본값';
 
 const SAMPLE = '안녕하세요. 앞으로 이런 목소리로 이야기할게요.';
 
@@ -59,12 +59,21 @@ export function SpeechOutputSection({ settings, update }: TabProps) {
         <>
           <EndpointField
             value={tts.baseUrl}
-            presets={PRESETS}
             sends="캐릭터의 답변 글"
             onCommit={(baseUrl) => update({ tts: { baseUrl } })}
           />
-          <TextField label="음성 모델" value={tts.model} onCommit={(model) => update({ tts: { model } })} />
-          <TextField label="목소리 이름" value={tts.voice} onCommit={(voice) => update({ tts: { voice } })} />
+          <TextField
+            label="음성 모델"
+            value={tts.model}
+            placeholder={SERVER_DEFAULT}
+            onCommit={(model) => update({ tts: { model } })}
+          />
+          <TextField
+            label="목소리 이름"
+            value={tts.voice}
+            placeholder={SERVER_DEFAULT}
+            onCommit={(voice) => update({ tts: { voice } })}
+          />
           <ApiKeyField slot="tts" endpoint={tts.baseUrl} />
         </>
       )}

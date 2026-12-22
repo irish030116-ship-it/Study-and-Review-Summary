@@ -9,4 +9,8 @@ temperature: number | null,
 /**
  * `None`이면 제한하지 않는다. 추론 모델은 생각하는 토큰까지 세기 때문에 작게 잡으면 빈 답이 온다.
  */
-maxOutputTokens: number | null, };
+maxOutputTokens: number | null, 
+/**
+ * 답하기 전에 생각하는 과정을 쓸지. 끌 수 없는 모델에서는 그대로 생각한다.
+ */
+think: boolean, };

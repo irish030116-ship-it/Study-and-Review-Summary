@@ -44,7 +44,7 @@ impl SttProvider for OpenAiTranscription {
         let form = Form::new()
             .part("file", file)
             .text("model", self.model.clone())
-            .text("language", "ko")
+            .text(language_field(&self.model), "ko")
             .text("response_format", "json");
         let request = self.server.post("audio/transcriptions").multipart(form);
         let answer: Transcription = self
@@ -65,6 +65,15 @@ impl SttProvider for OpenAiTranscription {
     }
 }
 
+/// OpenAI의 새 모델은 예상 언어를 목록으로 받고, `language`를 함께 보내면 거절한다.
+fn language_field(model: &str) -> &'static str {
+    if model.starts_with("gpt-transcribe") {
+        "languages[]"
+    } else {
+        "language"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use wiremock::matchers::{header, method, path};
@@ -75,10 +84,10 @@ mod tests {
     use crate::secrets::{InMemorySecretStore, Secret, SecretSlot, SecretStore};
     use crate::settings::Settings;
 
-    async fn transcribe(server: &MockServer) -> Result<String> {
+    async fn transcribe(server: &MockServer, model: &str) -> Result<String> {
         let mut settings = Settings::default();
         settings.stt.base_url = format!("{}/v1", server.uri());
-        settings.stt.model = "whisper-1".into();
+        settings.stt.model = model.into();
         let secrets = InMemorySecretStore::default();
         secrets.set(SecretSlot::Stt, &Secret::new("voice-key").unwrap())?;
         let http = HttpClients::new()?;
@@ -101,17 +110,18 @@ mod tests {
 
     #[tokio::test]
     async fn sends_the_recording_and_reads_the_text() {
-        let server = answer(200, r#"{"text":"안녕하세요"}"#).await;
-        assert_eq!(transcribe(&server).await.unwrap(), "안녕하세요");
-        let requests = server.received_requests().await.unwrap();
-        let body = String::from_utf8_lossy(&requests[0].body);
-        for part in [
-            "name=\"file\"; filename=\"speech.wav\"",
-            "RIFF",
-            "whisper-1",
-            "name=\"language\"\r\n\r\nko",
+        let server = answer(200, r#"{"text":"안녕하세요","languages":[{"code":"ko"}]}"#).await;
+        for (model, language) in [
+            ("whisper-1", "name=\"language\"\r\n\r\nko"),
+            ("gpt-transcribe", "name=\"languages[]\"\r\n\r\nko"),
         ] {
-            assert!(body.contains(part), "{part}");
+            assert_eq!(transcribe(&server, model).await.unwrap(), "안녕하세요");
+            let requests = server.received_requests().await.unwrap();
+            let body = String::from_utf8_lossy(&requests.last().unwrap().body);
+            for part in ["name=\"file\"; filename=\"speech.wav\"", "RIFF", model, language] {
+                assert!(body.contains(part), "{model}: {part}");
+            }
+            assert_eq!(body.matches("name=\"language").count(), 1, "{model}");
         }
     }
 
@@ -119,12 +129,12 @@ mod tests {
     async fn reports_failures() {
         let server = answer(401, "").await;
         assert_eq!(
-            transcribe(&server).await.unwrap_err().code,
+            transcribe(&server, "whisper-1").await.unwrap_err().code,
             ErrorCode::VoiceServerUnauthorized
         );
         let server = answer(200, "<html>").await;
         assert_eq!(
-            transcribe(&server).await.unwrap_err().code,
+            transcribe(&server, "whisper-1").await.unwrap_err().code,
             ErrorCode::VoiceServerFailed
         );
     }

@@ -62,7 +62,7 @@ impl OpenAiCompatible {
 
     /// 모델마다 받는 옵션이 달라서, 거절당한 옵션만 빼고 다시 보낸다.
     async fn send_with_supported_options(&self, request: &ChatRequest) -> Result<Response> {
-        let mut options = Options::for_endpoint(&self.endpoint);
+        let mut options = Options::first(&self.endpoint, request);
         loop {
             let response = self.send(&self.body(request, options)).await?;
             let status = response.status();
@@ -70,7 +70,7 @@ impl OpenAiCompatible {
                 return Ok(response);
             }
             let text = response.text().await.unwrap_or_default();
-            if status == StatusCode::BAD_REQUEST
+            if matches!(status, StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY)
                 && let Some(simpler) = options.without_rejected(request, &text)
             {
                 tracing::debug!("모델이 받지 않는 옵션을 빼고 다시 요청합니다");
@@ -103,6 +103,9 @@ impl OpenAiCompatible {
         }
         if let (Some(name), Some(limit)) = (options.token_limit.name(), request.max_output_tokens) {
             body[name] = json!(limit);
+        }
+        if let Some(effort) = options.reasoning.effort() {
+            body["reasoning_effort"] = json!(effort);
         }
         body
     }
@@ -254,14 +257,33 @@ impl TokenLimit {
     }
 }
 
+/// 답하기 전에 생각하는 과정. OpenAI, Ollama, llama.cpp가 `reasoning_effort`라는 같은 이름으로 받는다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reasoning {
+    Off,
+    Low,
+    ModelDefault,
+}
+
+impl Reasoning {
+    const fn effort(self) -> Option<&'static str> {
+        match self {
+            Self::Off => Some("none"),
+            Self::Low => Some("low"),
+            Self::ModelDefault => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Options {
     token_limit: TokenLimit,
     temperature: bool,
+    reasoning: Reasoning,
 }
 
 impl Options {
-    fn for_endpoint(endpoint: &Endpoint) -> Self {
+    fn first(endpoint: &Endpoint, request: &ChatRequest) -> Self {
         Self {
             token_limit: if endpoint.is_openai() {
                 TokenLimit::MaxCompletionTokens
@@ -269,6 +291,11 @@ impl Options {
                 TokenLimit::MaxTokens
             },
             temperature: true,
+            reasoning: if request.think {
+                Reasoning::ModelDefault
+            } else {
+                Reasoning::Off
+            },
         }
     }
 
@@ -291,6 +318,18 @@ impl Options {
                 _ => TokenLimit::Omit,
             };
             return Some(Self { token_limit, ..self });
+        }
+        if self.reasoning != Reasoning::ModelDefault
+            && ["reasoning", "thinking"].iter().any(|word| body.contains(word))
+        {
+            // 생각을 끌 수 없는 모델은 대신 쓸 수 있는 값을 알려 준다.
+            let offers_low = ["'low'", "\"low"].iter().any(|value| body.contains(value));
+            let reasoning = if self.reasoning == Reasoning::Off && offers_low {
+                Reasoning::Low
+            } else {
+                Reasoning::ModelDefault
+            };
+            return Some(Self { reasoning, ..self });
         }
         None
     }
@@ -345,6 +384,7 @@ mod tests {
             messages: vec![ChatMessage::new(Role::User, text)],
             temperature: None,
             max_output_tokens: None,
+            think: false,
         }
     }
 
@@ -508,6 +548,43 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn turns_thinking_off_as_far_as_the_model_allows() {
+        const PICKY: &str = "Unsupported value: 'reasoning_effort' does not support 'none' with this model. \
+                             Supported values are: 'low' and 'high'.";
+        const UNKNOWN: &str = "Unrecognized request argument supplied: reasoning_effort";
+        for (think, accepts, complaint, sent) in [
+            (false, "none", PICKY, vec!["none"]),
+            (false, "low", PICKY, vec!["none", "low"]),
+            (false, "", UNKNOWN, vec!["none", ""]),
+            (true, "", UNKNOWN, vec![""]),
+        ] {
+            let server = MockServer::start().await;
+            let effort = |request: &Request| {
+                let body: Value = request.body_json().unwrap();
+                body["reasoning_effort"].as_str().unwrap_or_default().to_owned()
+            };
+            Mock::given(method("POST"))
+                .respond_with(move |request: &Request| {
+                    if effort(request) == accepts {
+                        sse(&["됐어요"])
+                    } else {
+                        ResponseTemplate::new(400).set_body_string(complaint)
+                    }
+                })
+                .mount(&server)
+                .await;
+            let mut request = request("안녕");
+            request.think = think;
+            assert_eq!(
+                provider(&server, None).complete(&request).await.unwrap(),
+                "됐어요"
+            );
+            let requests = server.received_requests().await.unwrap();
+            assert_eq!(requests.iter().map(effort).collect::<Vec<_>>(), sent);
+        }
+    }
+
+    #[tokio::test]
     async fn image_rejection_is_explained() {
         let server = MockServer::start().await;
         let response = ResponseTemplate::new(400).set_body_string("this model does not support image input");
@@ -548,7 +625,7 @@ mod tests {
         );
         let mut request = request("안녕");
         request.temperature = Some(0.7);
-        let options = Options::for_endpoint(&provider.endpoint);
+        let options = Options::first(&provider.endpoint, &request);
         assert_eq!(provider.body(&request, options)["temperature"].to_string(), "0.7");
     }
 }

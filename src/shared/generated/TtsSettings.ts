@@ -5,7 +5,15 @@ export type TtsSettings = { provider: TtsProviderKind,
 /**
  * 운영체제 음성 식별자. `None`이면 한국어 음성을 알아서 고른다.
  */
-systemVoice: string | null, baseUrl: string, model: string, voice: string, 
+systemVoice: string | null, baseUrl: string, 
+/**
+ * 비어 있으면 서버 기본값
+ */
+model: string, 
+/**
+ * 비어 있으면 서버 기본값
+ */
+voice: string, 
 /**
  * 말하는 속도 배율
  */

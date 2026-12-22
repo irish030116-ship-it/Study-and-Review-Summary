@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::TtsProvider;
 use crate::error::{AppError, ErrorCode, Result};
@@ -28,24 +28,24 @@ impl OpenAiSpeech {
             rate: settings.rate,
         }
     }
-}
 
-#[async_trait]
-impl TtsProvider for OpenAiSpeech {
-    async fn synthesize(&self, text: &str) -> Result<Vec<u8>> {
-        let started = Instant::now();
-        let mut body = json!({
-            "model": self.model,
-            "voice": self.voice,
-            "input": text,
-            // 거의 모든 호환 서버가 지원하는 형식
-            "response_format": "mp3",
-        });
+    fn body(&self, text: &str, format: &str) -> Value {
+        let mut body = json!({ "input": text, "response_format": format });
+        for (name, value) in [("model", &self.model), ("voice", &self.voice)] {
+            if !value.is_empty() {
+                body[name] = json!(value);
+            }
+        }
         // 속도를 받지 않는 모델도 있어서 바꿨을 때만 보낸다.
         if (self.rate - 1.0).abs() > 0.01 {
             body["speed"] = json!((f64::from(self.rate) * 100.0).round() / 100.0);
         }
-        let request = self.server.post("audio/speech").json(&body);
+        body
+    }
+
+    async fn request(&self, text: &str, format: &str) -> Result<Vec<u8>> {
+        let started = Instant::now();
+        let request = self.server.post("audio/speech").json(&self.body(text, format));
         let audio = self
             .server
             .send(request, TIMEOUT)
@@ -63,6 +63,7 @@ impl TtsProvider for OpenAiSpeech {
         tracing::info!(
             host = self.server.host(),
             model = %self.model,
+            format,
             bytes = audio.len(),
             elapsed_ms = started.elapsed().as_millis() as u64,
             "음성 합성 완료"
@@ -71,10 +72,20 @@ impl TtsProvider for OpenAiSpeech {
     }
 }
 
+#[async_trait]
+impl TtsProvider for OpenAiSpeech {
+    async fn synthesize(&self, text: &str) -> Result<Vec<u8>> {
+        match self.request(text, "mp3").await {
+            // 크기가 작은 mp3를 먼저 부탁하지만, wav만 만드는 서버도 있다.
+            Err(error) if error.code == ErrorCode::VoiceServerRejected => self.request(text, "wav").await,
+            result => result,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use serde_json::Value;
-    use wiremock::matchers::{header, method, path};
+    use wiremock::matchers::{body_partial_json, header, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::*;
@@ -82,10 +93,10 @@ mod tests {
     use crate::secrets::{InMemorySecretStore, Secret, SecretSlot, SecretStore};
     use crate::settings::Settings;
 
-    async fn speak(server: &MockServer, rate: f32) -> Result<Vec<u8>> {
+    async fn speak(server: &MockServer, change: impl FnOnce(&mut TtsSettings)) -> Result<Vec<u8>> {
         let mut settings = Settings::default();
         settings.tts.base_url = format!("{}/v1", server.uri());
-        settings.tts.rate = rate;
+        change(&mut settings.tts);
         let secrets = InMemorySecretStore::default();
         secrets.set(SecretSlot::Tts, &Secret::new("voice-key").unwrap())?;
         let http = HttpClients::new()?;
@@ -106,21 +117,48 @@ mod tests {
         server
     }
 
+    async fn bodies(server: &MockServer) -> Vec<Value> {
+        let requests = server.received_requests().await.unwrap();
+        requests
+            .iter()
+            .map(|request| serde_json::from_slice(&request.body).unwrap())
+            .collect()
+    }
+
     #[tokio::test]
     async fn requests_speech() {
         let server = answer(200, b"ID3-audio").await;
-        assert_eq!(speak(&server, 1.0).await.unwrap(), b"ID3-audio");
-        speak(&server, 1.25).await.unwrap();
+        assert_eq!(speak(&server, |_| {}).await.unwrap(), b"ID3-audio");
+        speak(&server, |tts| {
+            tts.model = "tts-model".into();
+            tts.voice = "F1".into();
+            tts.rate = 1.25;
+        })
+        .await
+        .unwrap();
 
-        let requests = server.received_requests().await.unwrap();
-        let bodies: Vec<Value> = requests
-            .iter()
-            .map(|request| serde_json::from_slice(&request.body).unwrap())
-            .collect();
-        assert_eq!(bodies[0]["input"], "안녕하세요");
-        assert_eq!(bodies[0]["voice"], "coral");
-        assert!(bodies[0].get("speed").is_none());
-        assert_eq!(bodies[1]["speed"], 1.25);
+        assert_eq!(
+            bodies(&server).await,
+            [
+                json!({"input": "안녕하세요", "response_format": "mp3"}),
+                json!({
+                    "input": "안녕하세요", "response_format": "mp3",
+                    "model": "tts-model", "voice": "F1", "speed": 1.25,
+                }),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn falls_back_to_wav() {
+        let server = answer(400, b"unsupported response_format 'mp3'").await;
+        Mock::given(body_partial_json(json!({"response_format": "wav"})))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"RIFF-audio"))
+            .with_priority(1)
+            .mount(&server)
+            .await;
+        assert_eq!(speak(&server, |_| {}).await.unwrap(), b"RIFF-audio");
+        assert_eq!(bodies(&server).await.len(), 2);
     }
 
     #[tokio::test]
@@ -133,7 +171,7 @@ mod tests {
             (200, r#"{"error":"no such voice"}"#, ErrorCode::VoiceServerFailed),
         ] {
             let server = answer(status, body.as_bytes()).await;
-            assert_eq!(speak(&server, 1.0).await.unwrap_err().code, code, "{status}");
+            assert_eq!(speak(&server, |_| {}).await.unwrap_err().code, code, "{status}");
         }
     }
 

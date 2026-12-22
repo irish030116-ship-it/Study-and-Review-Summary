@@ -91,6 +91,8 @@ pub struct LlmSettings {
     pub temperature: Option<f32>,
     /// `None`이면 제한하지 않는다. 추론 모델은 생각하는 토큰까지 세기 때문에 작게 잡으면 빈 답이 온다.
     pub max_output_tokens: Option<u32>,
+    /// 답하기 전에 생각하는 과정을 쓸지. 끌 수 없는 모델에서는 그대로 생각한다.
+    pub think: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
@@ -138,7 +140,9 @@ pub struct TtsSettings {
     /// 운영체제 음성 식별자. `None`이면 한국어 음성을 알아서 고른다.
     pub system_voice: Option<String>,
     pub base_url: String,
+    /// 비어 있으면 서버 기본값
     pub model: String,
+    /// 비어 있으면 서버 기본값
     pub voice: String,
     /// 말하는 속도 배율
     pub rate: f32,
@@ -250,6 +254,7 @@ impl Default for LlmSettings {
             model: String::new(),
             temperature: None,
             max_output_tokens: None,
+            think: false,
         }
     }
 }
@@ -260,7 +265,7 @@ impl Default for SttSettings {
             provider: SttProviderKind::default(),
             whisper_model: "small".into(),
             base_url: "https://api.openai.com/v1".into(),
-            model: "gpt-4o-mini-transcribe".into(),
+            model: "gpt-transcribe".into(),
             silence_ms: 1200,
         }
     }
@@ -271,9 +276,10 @@ impl Default for TtsSettings {
         Self {
             provider: TtsProviderKind::default(),
             system_voice: None,
-            base_url: "https://api.openai.com/v1".into(),
-            model: "gpt-4o-mini-tts".into(),
-            voice: "coral".into(),
+            // OpenAI는 `/audio/speech`를 2027년 1월에 끝내서, 직접 실행하는 서버 주소로 시작한다.
+            base_url: "http://localhost:8000/v1".into(),
+            model: String::new(),
+            voice: String::new(),
             rate: 1.0,
             volume: 0.8,
         }

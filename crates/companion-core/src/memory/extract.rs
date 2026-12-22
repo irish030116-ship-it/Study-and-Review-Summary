@@ -557,6 +557,7 @@ impl MemoryExtractor for LlmExtractor {
             ],
             temperature: Some(0.0),
             max_output_tokens: None,
+            think: false,
         };
         parse_drafts(&self.llm.complete(&request).await?, said, now)
     }

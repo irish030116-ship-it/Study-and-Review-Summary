@@ -47,8 +47,8 @@ test('마이크로 말하면 알아듣고 답한다', { skip: !PLAY }, async () 
   assert.ok(bubble.includes(HEARD), bubble);
   assert.equal(await app.expression(), 'worry');
 
-  const { wav, language } = server.recordings.at(-1);
-  assert.equal(language, 'ko');
+  const { wav, model, languages } = server.recordings.at(-1);
+  assert.deepEqual([model, languages], ['gpt-transcribe', ['ko']]);
   assert.equal(wav.readUInt32LE(24), 16_000);
   // 말한 1.6초의 앞뒤로 0.3초씩만 남기고, 끝나기를 기다린 침묵은 보내지 않는다.
   const seconds = (wav.length - 44) / 32_000;

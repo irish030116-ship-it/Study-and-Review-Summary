@@ -127,7 +127,7 @@ export async function startMockServer({ port = 0, delayMs = 12 } = {}) {
     const fields = await form.formData();
     recordings.push({
       wav: Buffer.from(await fields.get('file').arrayBuffer()),
-      language: fields.get('language'),
+      languages: fields.getAll('languages[]'),
       model: fields.get('model'),
     });
     response.writeHead(200, { 'content-type': 'application/json' });

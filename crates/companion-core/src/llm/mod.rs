@@ -78,6 +78,8 @@ pub struct ChatRequest {
     pub messages: Vec<ChatMessage>,
     pub temperature: Option<f32>,
     pub max_output_tokens: Option<u32>,
+    /// 답하기 전에 생각하는 과정을 써도 되는지. 끄면 첫 마디가 빨리 나온다.
+    pub think: bool,
 }
 
 impl ChatRequest {

@@ -274,6 +274,7 @@ impl ConversationEngine {
             messages,
             temperature: context.settings.llm.temperature,
             max_output_tokens: context.settings.llm.max_output_tokens,
+            think: context.settings.llm.think,
         })
     }
 
