@@ -10,10 +10,20 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** 프로그램을 띄우고, 준비되면 3번 파일로 알려 주는 한 줄을 함께 돌려준다. */
+async function serve(command, args, env = {}) {
+  const child = spawn(command, args, {
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
+  });
+  const [line] = await once(child.stdio[3], 'data');
+  return [child, String(line).trim()];
+}
+
 /** 테스트를 돌릴 수 없는 이유. 돌릴 수 있으면 `false`라서 `skip`에 바로 넣을 수 있다. */
 export function cannotUseDesktop() {
   if (process.platform !== 'linux') return 'Linux에서만 돌린다';
-  const tools = ['Xvfb', 'openbox', 'xdotool', 'xmessage', 'xprop', 'xrandr'];
+  const tools = ['Xvfb', 'dbus-daemon', 'openbox', 'xdotool', 'xmessage', 'xprop', 'xrandr'];
   const missing = tools.filter((tool) => spawnSync('which', [tool]).status !== 0);
   return missing.length > 0 && `설치되어 있지 않다: ${missing.join(', ')}`;
 }
@@ -32,13 +42,18 @@ export class Desktop {
   static async start({ scale = 1 } = {}) {
     const desktop = new Desktop(scale);
     const screen = `${desktop.size.width}x${desktop.size.height}x24`;
-    const server = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', screen], {
-      stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
-    });
-    desktop.#processes.push(server);
     // 비어 있는 화면 번호는 Xvfb가 고른다.
-    const [number] = await once(server.stdio[3], 'data');
-    desktop.env = { DISPLAY: `:${String(number).trim()}`, GDK_SCALE: String(scale) };
+    const [server, number] = await serve('Xvfb', ['-displayfd', '3', '-screen', '0', screen]);
+    desktop.#processes.push(server);
+    desktop.env = { DISPLAY: `:${number}`, GDK_SCALE: String(scale) };
+    // 버스가 없으면 GTK가 하나씩 띄우고 끄지 않아서, 테스트할 때마다 프로세스가 쌓인다.
+    const [bus, address] = await serve(
+      'dbus-daemon',
+      ['--session', '--nofork', '--print-address=3'],
+      desktop.env,
+    );
+    desktop.#processes.push(bus);
+    desktop.env.DBUS_SESSION_BUS_ADDRESS = address;
     desktop.#open('openbox', []);
     // 창 관리자가 준비되어야 작업 공간 번호를 알려 준다.
     while (!(await desktop.xdotool('get_desktop').catch(() => ''))) await sleep(50);

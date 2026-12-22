@@ -39,12 +39,17 @@ export class TestApp {
   #env;
   dataDir = mkdtempSync(path.join(tmpdir(), 'desk-companion-e2e-'));
   session;
+  /** 처음 켰을 때 한 인사 */
+  greeting;
 
+  /** 처음 켰을 때 하는 인사는 닫는다. */
   static async launch(env = {}) {
     if (!existsSync(APP)) throw new Error(`앱을 먼저 빌드하세요: ${APP}`);
     const app = new TestApp();
     app.#env = env;
     await app.start();
+    app.greeting = await app.reply('안녕하세요');
+    await (await app.session.button('말풍선 닫기')).click();
     return app;
   }
 

@@ -8,6 +8,10 @@ import type { Settings } from "./Settings";
  */
 export type Bootstrap = { settings: Settings, insets: Insets, 
 /**
+ * 이 PC에서 처음 켰는지. 한 번만 `true`다.
+ */
+firstRun: boolean, 
+/**
  * 시작하면서 생긴 문제
  */
 notices: Array<ErrorPayload>, };

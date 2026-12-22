@@ -46,14 +46,14 @@ const withScreen: Settings = {
   screen: { enabled: true },
 };
 
-function start(notices: ErrorPayload[] = [], settings = defaultSettings) {
+function start(notices: ErrorPayload[] = [], settings = defaultSettings, firstRun = false) {
   mockWindows('character');
   mockIPC(
     (command, args) => {
       calls(command, args);
       switch (command) {
         case 'bootstrap':
-          return { settings, insets: { top: 0, right: 0, bottom: 0, left: 0 }, notices };
+          return { settings, insets: { top: 0, right: 0, bottom: 0, left: 0 }, firstRun, notices };
         case 'synthesize_speech':
           return synthesize();
         case 'listen':
@@ -316,6 +316,22 @@ it('체험 모드에서는 켜 두어도 화면 버튼이 없다', async () => {
 });
 
 const character = () => screen.findByRole('button', { name: '모락에게 말 걸기' });
+
+it('처음 켜면 인사하면서 조작 방법을 알려 준다', async () => {
+  start([], defaultSettings, true);
+  const bubble = await screen.findByRole('region', { name: '말풍선' });
+  expect(bubble).toHaveTextContent('안녕하세요, 모락이에요!');
+  expect(bubble).toHaveTextContent('설정은 오른쪽 클릭으로 열어요');
+  expect(bubble).toHaveTextContent('체험 모드');
+  expect(renderer.setEmotion).toHaveBeenLastCalledWith({ expression: 'joy', intensity: 0.7 });
+});
+
+it('시작하면서 문제가 생겼으면 인사보다 먼저 알린다', async () => {
+  start([unreachable], defaultSettings, true);
+  const bubble = await screen.findByRole('region', { name: '말풍선' });
+  expect(bubble).toHaveTextContent('대화 서버에 연결하지 못했어요.');
+  expect(bubble).not.toHaveTextContent('안녕하세요');
+});
 
 it('메뉴에서 말 걸기를 고르면 입력칸을 열고, 숨기면 하던 일을 멈춘다', async () => {
   start();

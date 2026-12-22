@@ -34,6 +34,7 @@ pub fn bootstrap(state: State<'_, Shared>) -> Bootstrap {
     Bootstrap {
         settings: state.settings.get(),
         insets: state.character.insets(),
+        first_run: state.db.first_time("greeting").unwrap_or(false),
         notices: state.startup_notices.clone(),
     }
 }
@@ -227,8 +228,9 @@ pub fn cancel_listening(state: State<'_, Shared>) {
 }
 
 #[tauri::command]
-pub fn list_whisper_models(state: State<'_, Shared>) -> Vec<WhisperModel> {
-    state.whisper_models.list()
+pub fn list_whisper_models(state: State<'_, Shared>) -> CommandResult<Vec<WhisperModel>> {
+    state.whisper.check()?;
+    Ok(state.whisper_models.list())
 }
 
 /// 다 받을 때까지 기다린다. 진행률은 목록을 통째로 보내서 알린다.

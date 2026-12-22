@@ -79,9 +79,11 @@ export function WhisperModelPicker({ selected, onSelect }: Props) {
           </li>
         ))}
       </ul>
-      <p className="hint">
-        whisper.cpp 프로젝트가 huggingface.co에 올려 둔 파일을 받아요. 받은 뒤에는 인터넷 없이도 인식해요.
-      </p>
+      {models.length > 0 && (
+        <p className="hint">
+          whisper.cpp 프로젝트가 huggingface.co에 올려 둔 파일을 받아요. 받은 뒤에는 인터넷 없이도 인식해요.
+        </p>
+      )}
       {problem && (
         <p className="problem" role="alert">
           {problem.message} {problem.hint}

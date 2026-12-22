@@ -30,6 +30,13 @@ pub fn run() {
 }
 
 fn start() {
+    // 그대로 두면 Tauri가 영어로 알리고 끝난다.
+    if tauri::webview_version().is_err() {
+        close_with(
+            "화면을 그리는 데 필요한 Microsoft Edge WebView2 런타임을 찾지 못했어요.\n\n\
+             https://developer.microsoft.com/microsoft-edge/webview2 에서 받아 설치한 뒤 다시 실행해 주세요.",
+        );
+    }
     let mut builder = tauri::Builder::default();
     // 두 번 실행하면 새로 켜는 대신 이미 떠 있는 캐릭터를 보여 준다. 프로필을 따로 정했으면 함께 켤 수 있다.
     if custom_data_dir().is_none() {
@@ -127,8 +134,7 @@ fn custom_data_dir() -> Option<PathBuf> {
 fn fail_to_start(error: &dyn Error) -> ! {
     tracing::error!(%error, "앱을 시작하지 못했습니다");
     close_with(&format!(
-        "앱을 시작하지 못했어요.\n\n\
-         PC를 다시 시작해도 같으면 Microsoft Edge WebView2 런타임이 설치되어 있는지 확인해 주세요.\n\n\
+        "앱을 시작하지 못했어요. PC를 다시 시작한 뒤 한 번 더 실행해 주세요.\n\n\
          자세한 이유: {error}"
     ));
 }

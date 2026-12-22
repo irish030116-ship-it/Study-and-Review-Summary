@@ -30,15 +30,20 @@ const WORKER_ARGUMENT: &str = "--recognize-speech";
 struct NotIncluded;
 
 #[cfg(not(feature = "local-whisper"))]
-impl WhisperEngine for NotIncluded {
-    fn start(
-        &self,
-        _model: &std::path::Path,
-    ) -> companion_core::error::Result<Box<dyn companion_core::voice::stt::SttProvider>> {
-        Err(companion_core::error::AppError::new(
-            companion_core::error::ErrorCode::SttUnavailable,
-            "built without local-whisper",
-        ))
+mod not_included {
+    use std::path::Path;
+
+    use companion_core::error::{ErrorCode, Result};
+    use companion_core::voice::stt::{SttProvider, WhisperEngine};
+
+    impl WhisperEngine for super::NotIncluded {
+        fn check(&self) -> Result<()> {
+            Err(ErrorCode::SttNotIncluded.into())
+        }
+
+        fn start(&self, _: &Path) -> Result<Box<dyn SttProvider>> {
+            Err(ErrorCode::SttNotIncluded.into())
+        }
     }
 }
 

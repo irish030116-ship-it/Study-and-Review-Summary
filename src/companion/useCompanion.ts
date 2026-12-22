@@ -11,6 +11,7 @@ import { commands, toErrorPayload } from '../shared/ipc';
 import { events } from '../shared/events';
 import { useTauriEvent } from '../shared/useTauriEvent';
 import { useSpeech } from '../speech/useSpeech';
+import { firstGreeting } from './greeting';
 import { bubbleLifetimeMs, companionReducer, initialState } from './state';
 
 const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -61,6 +62,7 @@ export function useCompanion(renderer: RefObject<CharacterRenderer | null>) {
       setInsets(bootstrap.insets);
       const notice = bootstrap.notices[0];
       if (notice) dispatch({ type: 'notice', error: notice });
+      else if (bootstrap.firstRun) dispatch({ type: 'greet', text: firstGreeting(bootstrap.settings) });
     }, report);
   }, [report]);
 

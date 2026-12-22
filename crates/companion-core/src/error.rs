@@ -42,6 +42,8 @@ pub enum ErrorCode {
     LlmImageUnsupported,
     SttDisabled,
     SttModelMissing,
+    /// PC 안 음성 인식을 빼고 빌드한 앱
+    SttNotIncluded,
     SttUnavailable,
     SttFailed,
     SttNothingHeard,
@@ -94,6 +96,7 @@ impl ErrorCode {
             Self::LlmImageUnsupported => "지금 쓰는 모델은 화면 이미지를 볼 수 없는 것 같아요.",
             Self::SttDisabled => "음성 입력이 꺼져 있어요.",
             Self::SttModelMissing => "음성 인식 모델을 아직 내려받지 않았어요.",
+            Self::SttNotIncluded => "이 앱은 PC 안에서 음성을 인식하는 기능을 빼고 빌드했어요.",
             Self::SttUnavailable => "음성 인식을 시작하지 못했어요.",
             Self::SttFailed => "말씀을 글자로 바꾸지 못했어요.",
             Self::SttNothingHeard => "말소리를 듣지 못했어요.",
@@ -145,6 +148,7 @@ impl ErrorCode {
             Self::LlmImageUnsupported => "이미지를 볼 수 있는 모델로 바꾸면 화면을 함께 볼 수 있어요.",
             Self::SttDisabled => "설정에서 음성 입력을 켜거나 글로 적어 주세요.",
             Self::SttModelMissing => "설정의 음성 탭에서 내려받을 수 있어요. 그동안은 글로 적어 주세요.",
+            Self::SttNotIncluded => "설정에서 음성 서버를 연결하거나, 그동안은 글로 적어 주세요.",
             Self::SttUnavailable | Self::SttFailed => "다시 말씀해 주시거나 글로 적어 주세요.",
             Self::SttNothingHeard => "마이크에 조금 더 가까이 말씀해 주시거나 글로 적어 주세요.",
             Self::TtsDisabled => "설정에서 음성 출력을 켤 수 있어요.",
@@ -199,6 +203,7 @@ impl ErrorCode {
             | Self::LlmImageUnsupported => SettingsTab::Llm,
             Self::SttDisabled
             | Self::SttModelMissing
+            | Self::SttNotIncluded
             | Self::SttUnavailable
             | Self::TtsDisabled
             | Self::TtsKoreanVoiceMissing

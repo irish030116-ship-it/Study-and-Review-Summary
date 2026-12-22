@@ -15,6 +15,12 @@ after(async () => {
   await server?.close();
 });
 
+test('처음 켤 때만 인사하면서 조작 방법을 알려 준다', async () => {
+  assert.match(app.greeting, /모락이에요.*저를 누르면.*오른쪽 클릭.*체험 모드/s);
+  await app.restart();
+  assert.equal(await app.bubble(), '');
+});
+
 test('연결 설정 없이도 체험 모드로 대화하고 표정이 바뀐다', async () => {
   assert.equal(await app.expression(), 'neutral');
   await app.say('안녕하세요! 반가워요');

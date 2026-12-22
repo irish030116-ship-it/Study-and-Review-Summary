@@ -95,6 +95,15 @@ impl Database {
         Ok(())
     }
 
+    /// `key`로 처음 부르면 `true`다. 한 번만 할 일에 쓴다.
+    pub fn first_time(&self, key: &str) -> Result<bool> {
+        let first = self.kv_get(key)?.is_none();
+        if first {
+            self.kv_set(key, "done")?;
+        }
+        Ok(first)
+    }
+
     /// 지운 내용이 WAL 파일에도 남지 않도록 정리한다.
     fn purge_deleted(&self) -> Result<()> {
         self.with(|c| c.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(())))
@@ -137,6 +146,14 @@ fn set_aside(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn something_happens_for_the_first_time_only_once() {
+        let db = Database::open_in_memory().unwrap();
+        assert!(db.first_time("greeting").unwrap());
+        assert!(!db.first_time("greeting").unwrap());
+        assert!(db.first_time("other").unwrap());
+    }
 
     #[test]
     fn damaged_file_is_kept_and_replaced() {
