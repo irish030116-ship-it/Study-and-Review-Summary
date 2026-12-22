@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { ListeningStage } from '../listening/useListening';
 import { InputBar } from './InputBar';
@@ -10,17 +11,21 @@ const onClose = vi.fn();
 const onListen = vi.fn();
 const onFinishListening = vi.fn();
 const onCancelListening = vi.fn();
+const onShowScreen = vi.fn();
+const onDropScreen = vi.fn();
 
 beforeEach(() => vi.clearAllMocks());
 
 interface Shown {
   busy?: boolean;
   listening?: ListeningStage | null;
+  attachment?: ComponentProps<typeof InputBar>['screen'];
 }
 
-function show({ busy = false, listening = 'off' }: Shown = {}) {
-  const handlers = { onSend, onStop, onClose, onListen, onFinishListening, onCancelListening };
-  render(<InputBar name="모락" busy={busy} listening={listening} {...handlers} />);
+function show({ busy = false, listening = 'off', attachment = 'unavailable' }: Shown = {}) {
+  const listeners = { onListen, onFinishListening, onCancelListening };
+  const handlers = { onSend, onStop, onClose, onShowScreen, onDropScreen, ...listeners };
+  render(<InputBar name="모락" busy={busy} listening={listening} screen={attachment} {...handlers} />);
   return screen.getByRole<HTMLTextAreaElement>('textbox', { name: '모락에게 할 말' });
 }
 
@@ -88,4 +93,23 @@ it('듣는 중에는 바로 끝내거나 Esc로 그만둘 수 있다', async () 
 it('음성 입력을 끄면 마이크 버튼을 보여 주지 않는다', () => {
   show({ listening: null });
   expect(screen.getByRole('button', { name: '보내기' })).toBeDisabled();
+});
+
+it('화면 버튼은 화면 보기를 켰을 때만 나온다', async () => {
+  show();
+  expect(screen.queryByRole('button', { name: '화면 보여 주기' })).not.toBeInTheDocument();
+  cleanup();
+  show({ attachment: 'available' });
+  await userEvent.click(screen.getByRole('button', { name: '화면 보여 주기' }));
+  expect(onShowScreen).toHaveBeenCalledOnce();
+});
+
+it('화면을 붙였으면 글 없이도 보낼 수 있고 Esc로 뗄 수 있다', async () => {
+  const field = show({ attachment: 'attached' });
+  expect(field).toHaveAttribute('placeholder', '화면에 대해 물어보기');
+  await userEvent.type(field, '{Escape}');
+  expect(onDropScreen).toHaveBeenCalledOnce();
+  expect(onClose).not.toHaveBeenCalled();
+  await userEvent.type(field, '{Enter}');
+  expect(onSend).toHaveBeenCalledExactlyOnceWith('');
 });

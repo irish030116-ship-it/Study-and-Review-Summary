@@ -6,6 +6,8 @@ import { useTauriEvent } from '../shared/useTauriEvent';
 import { CharacterTab } from './tabs/CharacterTab';
 import { LlmTab } from './tabs/LlmTab';
 import { MemoryTab } from './tabs/MemoryTab';
+import { ProactiveTab } from './tabs/ProactiveTab';
+import { ScreenTab } from './tabs/ScreenTab';
 import { VoiceTab } from './tabs/VoiceTab';
 import { useSettings, type UpdateSettings } from './useSettings';
 
@@ -18,6 +20,8 @@ const TABS: { id: SettingsTab; label: string; content: ComponentType<TabProps> }
   { id: 'character', label: '캐릭터', content: CharacterTab },
   { id: 'llm', label: '대화 모델', content: LlmTab },
   { id: 'voice', label: '음성', content: VoiceTab },
+  { id: 'proactive', label: '먼저 말 걸기', content: ProactiveTab },
+  { id: 'screen', label: '화면', content: ScreenTab },
   { id: 'memory', label: '기억', content: MemoryTab },
 ];
 

@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { TestApp } from './app.mjs';
+import { startMockServer } from './mock-openai-server.mjs';
+import { openOtherApp } from './other-app.mjs';
+
+let app;
+let other;
+let server;
+
+before(async () => {
+  server = await startMockServer();
+  // 1초를 1분으로 센다.
+  app = await TestApp.launch({ COMPANION_CLOCK_SPEED: '60' });
+  other = await openOtherApp();
+});
+after(async () => {
+  other?.close();
+  await app?.close();
+  await server?.close();
+});
+
+const timesSpoken = () => app.logs().split('먼저 말을 걸었습니다').length - 1;
+const status = () => app.session.run(() => window.__TAURI_INTERNALS__.invoke('proactive_status'));
+
+test('꺼 두면 어떤 앱을 쓰는지 확인하지 않는다', async () => {
+  await app.configure({ proactive: { enabled: false } });
+  await other.focus();
+  await sleep(1000);
+  assert.deepEqual((await status()).apps, []);
+});
+
+test('같은 앱을 오래 쓰면 한 번 말을 걸고 쿨다운 동안 조용하다', async () => {
+  await app.configure({
+    proactive: {
+      enabled: true,
+      frequency: 'custom',
+      customThresholdMinutes: 2,
+      customCooldownMinutes: 6,
+      speakAloud: false,
+    },
+  });
+  await app.character();
+  await other.focus();
+  const first = await app.session.waitFor('먼저 거는 말', app.bubble);
+  const spokenAt = performance.now();
+  assert.equal(timesSpoken(), 1);
+
+  await app.settings('proactive');
+  const { apps } = await status();
+  assert.ok(
+    apps.some(({ name, seconds }) => other.name.test(name) && seconds >= 60),
+    JSON.stringify(apps),
+  );
+  await other.focus();
+
+  // 쿨다운이 끝난 다음에야 다시 말을 걸고, 같은 말을 되풀이하지 않는다.
+  await app.session.waitFor('두 번째 말', () => timesSpoken() === 2, { timeoutMs: 15_000 });
+  const rested = performance.now() - spokenAt;
+  assert.ok(rested > 5_000, `${Math.round(rested)}ms 만에 다시 말함`);
+  await app.character();
+  const second = await app.bubble();
+  assert.notEqual(second, first);
+});
+
+test('설정에서 미리 볼 수 있다', async () => {
+  await app.configure({ proactive: { enabled: true, frequency: 'rare' } });
+  const spoken = timesSpoken();
+  await app.settings('proactive');
+  await (await app.session.button('지금 말 걸어 보기')).click();
+  await app.character();
+  await app.session.waitFor('미리 보기', app.bubble);
+  // 미리 본 것은 진짜로 말을 건 것으로 치지 않는다.
+  assert.equal(timesSpoken(), spoken);
+});
+
+test('켰을 때만 대화 모델로 문장을 만들고, 앱 이름을 보낸다', async () => {
+  await app.connect(server);
+  await app.settings('proactive');
+  await (await app.session.button('지금 말 걸어 보기')).click();
+  await app.character();
+  await app.session.waitFor('준비된 말', app.bubble);
+  assert.equal(server.chats.length, 0);
+
+  await app.configure({ proactive: { useLlm: true } });
+  await app.settings('proactive');
+  await (await app.session.button('지금 말 걸어 보기')).click();
+  await app.character();
+  await app.reply('저 방금 구름 모양 구경했어요');
+  assert.equal(await app.expression(), 'surprise');
+  assert.match(server.chats.at(-1).body.messages.at(-1).content, /네가 먼저 말을 건다/);
+});

@@ -1,5 +1,6 @@
 mod commands;
 mod logging;
+mod proactive;
 mod state;
 mod turns;
 mod windows;
@@ -42,6 +43,10 @@ pub fn run() {
             commands::download_whisper_model,
             commands::cancel_model_download,
             commands::remove_whisper_model,
+            commands::capture_screen,
+            commands::discard_screen,
+            commands::proactive_status,
+            commands::preview_proactive,
         ])
         .setup(setup)
         .run(tauri::generate_context!())
@@ -63,9 +68,9 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     logging::init(&data_dir.join("logs"));
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "시작합니다");
 
-    let state = AppState::open(&data_dir, profile.as_deref())?;
-    let always_on_top = state.settings.get().window.always_on_top;
-    app.manage(Arc::new(state));
-    windows::create_character(app.handle(), always_on_top)?;
+    let state = Arc::new(AppState::open(&data_dir, profile.as_deref())?);
+    app.manage(state.clone());
+    windows::create_character(app.handle(), state.settings.get().window.always_on_top)?;
+    proactive::start(app.handle().clone(), state);
     Ok(())
 }

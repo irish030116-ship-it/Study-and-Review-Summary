@@ -12,6 +12,8 @@ const COMMANDS: &[&str] = &[
     "send_message",
     "cancel_reply",
     "open_settings",
+    "capture_screen",
+    "discard_screen",
     // 설정 창
     "key_status",
     "save_api_key",
@@ -28,6 +30,8 @@ const COMMANDS: &[&str] = &[
     "download_whisper_model",
     "cancel_model_download",
     "remove_whisper_model",
+    "proactive_status",
+    "preview_proactive",
 ];
 
 fn main() {

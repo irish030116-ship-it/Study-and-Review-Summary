@@ -70,6 +70,13 @@ impl Database {
         Ok(work(&mut lock(&self.connection))?)
     }
 
+    /// 저장이 실패하는 상황을 만든다.
+    #[cfg(test)]
+    pub(crate) fn break_table(&self, table: &str) {
+        self.with(|c| c.execute_batch(&format!("DROP TABLE {table}")))
+            .unwrap();
+    }
+
     pub fn kv_get(&self, key: &str) -> Result<Option<String>> {
         self.with(|c| {
             c.query_row("SELECT value FROM kv WHERE key = ?1", [key], |row| row.get(0))

@@ -2,13 +2,16 @@
 
 use std::time::Duration;
 
+use companion_core::activity::AppUsage;
 use companion_core::conversation::UserInput;
 use companion_core::endpoint::{Endpoint, EndpointInfo};
 use companion_core::error::{ErrorCode, ErrorPayload, SettingsTab};
 use companion_core::llm::create_llm;
+use companion_core::screen::{PREVIEW_LIFETIME, ScreenPreview};
 use companion_core::secrets::{KeySource, KeyStatus, Secret, SecretSlot, configured_key};
-use companion_core::settings::Settings;
+use companion_core::settings::{ProactiveTiming, Settings};
 use companion_core::storage::{Memory, MemoryDraft};
+use companion_core::sync::lock;
 use companion_core::voice::speakable;
 use companion_core::voice::stt::{WhisperModel, create_stt};
 use companion_core::voice::tts::{Voice, create_tts, korean_voices};
@@ -19,7 +22,7 @@ use tauri::{AppHandle, Emitter, State, WebviewWindow};
 use ts_rs::TS;
 
 use crate::state::Shared;
-use crate::{turns, windows};
+use crate::{proactive, turns, windows};
 
 type CommandResult<T = ()> = Result<T, ErrorPayload>;
 
@@ -54,15 +57,28 @@ pub fn get_settings(state: State<'_, Shared>) -> Settings {
 #[tauri::command]
 pub fn update_settings(app: AppHandle, state: State<'_, Shared>, patch: Value) -> CommandResult<Settings> {
     let settings = state.settings.update(&patch)?;
+    if !settings.screen.enabled {
+        state.screen.discard();
+    }
     if app.emit(SETTINGS_CHANGED_EVENT, &settings).is_err() {
         tracing::warn!("설정이 바뀐 것을 창에 알리지 못했습니다");
     }
     Ok(settings)
 }
 
+/// `screen`은 사용자가 미리 보고 보내기로 한 화면의 번호다.
 #[tauri::command]
-pub fn send_message(app: AppHandle, state: State<'_, Shared>, text: String) {
-    turns::start(app, state.inner().clone(), UserInput { text, screen: None });
+pub fn send_message(
+    app: AppHandle,
+    state: State<'_, Shared>,
+    text: String,
+    screen: Option<u32>,
+) -> CommandResult {
+    let screen = screen
+        .map(|id| state.screen.take(&state.settings.get().screen, id))
+        .transpose()?;
+    turns::start(app, state.inner().clone(), UserInput { text, screen });
+    Ok(())
 }
 
 #[tauri::command]
@@ -246,4 +262,70 @@ pub fn remove_whisper_model(app: AppHandle, state: State<'_, Shared>, id: String
 
 fn notify_whisper_models(app: &AppHandle, state: &Shared) {
     let _ = app.emit(WHISPER_MODELS_EVENT, state.whisper_models.list());
+}
+
+/// 보내기 전에 보여 주는 화면과, 보내면 받는 곳.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ScreenOffer {
+    pub preview: ScreenPreview,
+    pub destination: EndpointInfo,
+}
+
+/// 캐릭터가 있는 모니터를 한 장 가져온다. 사용자가 화면 버튼을 눌렀을 때만 부른다.
+#[tauri::command]
+pub async fn capture_screen(window: WebviewWindow, state: State<'_, Shared>) -> CommandResult<ScreenOffer> {
+    let settings = state.settings.get();
+    let destination = settings.endpoint(SecretSlot::Llm)?.info();
+    let area = windows::monitor_of(&window).ok_or(ErrorCode::ScreenCaptureFailed)?;
+    let shared = state.inner().clone();
+    // 큰 화면을 줄이는 동안 다른 명령이 밀리지 않게 따로 돌린다.
+    let captured =
+        tauri::async_runtime::spawn_blocking(move || shared.screen.capture(&settings.screen, area)).await;
+    let preview = captured
+        .map_err(|_| ErrorCode::ScreenCaptureFailed)?
+        .inspect_err(|error| {
+            tracing::warn!(%error, "화면을 가져오지 못했습니다");
+        })?;
+
+    // 보내지 않고 두면 알아서 지운다.
+    let (shared, id) = (state.inner().clone(), preview.id);
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(PREVIEW_LIFETIME).await;
+        shared.screen.expire(id);
+    });
+    Ok(ScreenOffer { preview, destination })
+}
+
+#[tauri::command]
+pub fn discard_screen(state: State<'_, Shared>) {
+    state.screen.discard();
+}
+
+/// 설정 화면에 보여 주는 앱 감지 상태.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProactiveStatus {
+    /// 지금 설정대로라면 언제 말을 거는지
+    pub timing: ProactiveTiming,
+    /// 지금까지 잰 앱별 사용 시간
+    pub apps: Vec<AppUsage>,
+    /// 쓰고 있는 앱을 확인하지 못했다면 그 이유
+    pub problem: Option<ErrorPayload>,
+}
+
+#[tauri::command]
+pub fn proactive_status(state: State<'_, Shared>) -> ProactiveStatus {
+    ProactiveStatus {
+        timing: state.settings.get().proactive.timing(),
+        apps: state.proactive.usage(),
+        problem: lock(&state.activity_problem).map(ErrorPayload::from),
+    }
+}
+
+#[tauri::command]
+pub async fn preview_proactive(app: AppHandle, state: State<'_, Shared>) -> CommandResult {
+    proactive::preview(&app, &state).await
 }

@@ -1,0 +1,10 @@
+.screen-card img {
+  display: block;
+  width: 100%;
+  max-height: 140px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  object-fit: contain;
+  background: var(--line);
+}

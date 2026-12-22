@@ -1,9 +1,6 @@
-import { useEffect, useState } from 'react';
-import type { EndpointInfo } from '../shared/generated/EndpointInfo';
-import type { ErrorPayload } from '../shared/generated/ErrorPayload';
-import { commands, toErrorPayload } from '../shared/ipc';
-import { withJosa } from '../shared/korean';
+import { describeDestination } from '../shared/destination';
 import { TextField } from './fields';
+import { useEndpoint } from './useEndpoint';
 
 export interface EndpointPreset {
   label: string;
@@ -20,18 +17,7 @@ interface Props {
 
 /** 서버 주소 입력칸. 데이터가 어디로 가는지 항상 함께 보여 준다. */
 export function EndpointField({ value, presets, sends, onCommit }: Props) {
-  const [result, setResult] = useState<{ info: EndpointInfo } | { error: ErrorPayload } | null>(null);
-  useEffect(() => {
-    let stale = false;
-    commands.describeEndpoint(value).then(
-      (info) => !stale && setResult({ info }),
-      (reason: unknown) => !stale && setResult({ error: toErrorPayload(reason) }),
-    );
-    return () => {
-      stale = true;
-    };
-  }, [value]);
-
+  const result = useEndpoint(value);
   return (
     <>
       <TextField
@@ -67,15 +53,4 @@ export function EndpointField({ value, presets, sends, onCommit }: Props) {
       )}
     </>
   );
-}
-
-export function describeDestination({ host, locality }: EndpointInfo, sends: string): string {
-  switch (locality) {
-    case 'this_device':
-      return `${withJosa(sends, '은/는')} 이 PC 안에서만 처리되고 밖으로 나가지 않아요.`;
-    case 'local_network':
-      return `${withJosa(sends, '이/가')} 같은 네트워크의 ${host}(으)로 전송돼요.`;
-    case 'internet':
-      return `${withJosa(sends, '이/가')} 인터넷을 통해 ${host}(으)로 전송돼요.`;
-  }
 }

@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { ListeningStatus } from '../listening/ListeningStatus';
 import type { Listening } from '../listening/useListening';
+import { ScreenCard } from '../screen/ScreenCard';
 import type { ErrorPayload } from '../shared/generated/ErrorPayload';
+import type { ScreenOffer } from '../shared/generated/ScreenOffer';
 import type { SettingsTab } from '../shared/generated/SettingsTab';
 import type { Phase } from './state';
 
@@ -9,6 +11,8 @@ interface Props {
   phase: Phase;
   /** 듣는 동안에는 지난 대화 대신 듣는 상태를 보여 준다. */
   listening: Pick<Listening, 'stage' | 'level'>;
+  /** 보낼지 고르고 있는 화면. 있으면 대화보다 먼저 보여 준다. */
+  screen: ScreenOffer | null;
   said: string;
   reply: string;
   notice: ErrorPayload | null;
@@ -17,20 +21,22 @@ interface Props {
   onRetry: () => void;
   onOpenSettings: (tab: SettingsTab) => void;
   onHush: () => void;
+  onAcceptScreen: () => void;
+  onDropScreen: () => void;
   onClose: () => void;
   onHoverChange: (hovered: boolean) => void;
 }
 
 export function SpeechBubble(props: Props) {
-  const { phase, listening, said, reply, notice, speaking, canRetry } = props;
-  const { onRetry, onOpenSettings, onHush, onClose, onHoverChange } = props;
+  const { phase, listening, screen, said, reply, notice, speaking, canRetry } = props;
+  const { onRetry, onOpenSettings, onHush, onAcceptScreen, onDropScreen, onClose, onHoverChange } = props;
   const scroller = useRef<HTMLDivElement>(null);
 
-  // 글자가 늘어나면 마지막 줄이 보이게 한다.
+  // 글자가 늘어나면 마지막 줄이 보이게 한다. 보낼 화면은 위에서부터 확인해야 해서 내리지 않는다.
   useEffect(() => {
     const element = scroller.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [reply, notice]);
+    if (element && !screen) element.scrollTop = element.scrollHeight;
+  }, [reply, notice, screen]);
 
   return (
     <section
@@ -51,6 +57,9 @@ export function SpeechBubble(props: Props) {
       </div>
       <div className="bubble-scroll" ref={scroller} role="status" aria-busy={phase !== 'idle'}>
         <ListeningStatus {...listening} />
+        {screen && listening.stage === 'off' && (
+          <ScreenCard offer={screen} onAccept={onAcceptScreen} onDrop={onDropScreen} />
+        )}
         {said && <p className="bubble-said">{said}</p>}
         {phase === 'thinking' && <TypingDots />}
         {reply && <p className="bubble-reply">{reply}</p>}

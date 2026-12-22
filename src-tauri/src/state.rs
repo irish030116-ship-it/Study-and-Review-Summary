@@ -1,10 +1,13 @@
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
+use companion_core::activity::ActivitySensor;
 use companion_core::conversation::ConversationEngine;
-use companion_core::error::{ErrorPayload, Result};
+use companion_core::error::{ErrorCode, ErrorPayload, Result};
 use companion_core::http::HttpClients;
 use companion_core::memory::MemoryService;
+use companion_core::proactive::Proactive;
+use companion_core::screen::ScreenView;
 use companion_core::secrets::SecretStore;
 use companion_core::settings::SettingsStore;
 use companion_core::storage::Database;
@@ -24,6 +27,11 @@ pub struct AppState {
     pub listener: Listener,
     pub whisper: Arc<dyn WhisperEngine>,
     pub whisper_models: WhisperModels,
+    pub activity: Box<dyn ActivitySensor>,
+    /// 쓰고 있는 앱을 확인하지 못했다면 그 이유
+    pub activity_problem: Mutex<Option<ErrorCode>>,
+    pub proactive: Proactive,
+    pub screen: ScreenView,
     /// 시작할 때 생긴 문제. 캐릭터 창이 준비되면 보여 준다.
     pub startup_notices: Vec<ErrorPayload>,
 }
@@ -46,6 +54,10 @@ impl AppState {
             whisper_models: WhisperModels::new(data_dir.join("models"), http.clone()),
             http,
             memory: MemoryService::new(db.clone()),
+            activity: companion_platform::activity_sensor(),
+            activity_problem: Mutex::default(),
+            proactive: Proactive::new(db.clone()),
+            screen: ScreenView::new(companion_platform::screen_grabber()),
             engine: ConversationEngine::new(db),
             startup_notices: notice.into_iter().map(ErrorPayload::from).collect(),
         })

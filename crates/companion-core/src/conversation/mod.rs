@@ -5,5 +5,5 @@ mod prompt;
 mod reply_parser;
 
 pub use engine::{ConversationEngine, TurnContext, TurnEvent, TurnSink, UserInput};
-pub use prompt::{describe_time, weekday_name};
+pub use prompt::{PromptContext, describe_time, system_prompt, weekday_name};
 pub use reply_parser::{Reply, ReplyParser, ReplyPiece, infer_emotion};

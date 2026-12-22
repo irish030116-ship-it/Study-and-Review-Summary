@@ -5,6 +5,8 @@ import type { ErrorPayload } from './generated/ErrorPayload';
 import type { KeyStatus } from './generated/KeyStatus';
 import type { Memory } from './generated/Memory';
 import type { MemoryDraft } from './generated/MemoryDraft';
+import type { ProactiveStatus } from './generated/ProactiveStatus';
+import type { ScreenOffer } from './generated/ScreenOffer';
 import type { SecretSlot } from './generated/SecretSlot';
 import type { Settings } from './generated/Settings';
 import type { SettingsTab } from './generated/SettingsTab';
@@ -19,9 +21,13 @@ export const commands = {
   bootstrap: () => invoke<Bootstrap>('bootstrap'),
   getSettings: () => invoke<Settings>('get_settings'),
   updateSettings: (patch: SettingsPatch) => invoke<Settings>('update_settings', { patch }),
-  sendMessage: (text: string) => invoke<void>('send_message', { text }),
+  /** `screen`은 `captureScreen`으로 받은 미리 보기의 번호다. */
+  sendMessage: (text: string, screen: number | null = null) => invoke<void>('send_message', { text, screen }),
   cancelReply: () => invoke<void>('cancel_reply'),
   openSettings: (tab?: SettingsTab) => invoke<void>('open_settings', { tab: tab ?? null }),
+  /** 화면을 한 장 가져온다. 보내려면 사용자가 확인한 뒤에 `sendMessage`에 번호를 넘긴다. */
+  captureScreen: () => invoke<ScreenOffer>('capture_screen'),
+  discardScreen: () => invoke<void>('discard_screen'),
   keyStatus: () => invoke<KeyStatus[]>('key_status'),
   saveApiKey: (slot: SecretSlot, key: string) => invoke<void>('save_api_key', { slot, key }),
   deleteApiKey: (slot: SecretSlot) => invoke<void>('delete_api_key', { slot }),
@@ -44,6 +50,9 @@ export const commands = {
   downloadWhisperModel: (id: string) => invoke<boolean>('download_whisper_model', { id }),
   cancelModelDownload: () => invoke<void>('cancel_model_download'),
   removeWhisperModel: (id: string) => invoke<void>('remove_whisper_model', { id }),
+  proactiveStatus: () => invoke<ProactiveStatus>('proactive_status'),
+  /** 캐릭터가 지금 바로 말을 걸어 본다. 이야기하는 중이면 실패한다. */
+  previewProactive: () => invoke<void>('preview_proactive'),
 };
 
 const UNKNOWN_ERROR: ErrorPayload = {

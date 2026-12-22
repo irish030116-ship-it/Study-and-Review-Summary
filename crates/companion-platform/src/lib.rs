@@ -3,12 +3,16 @@
 //! 트레이트는 `companion-core`가 정의하고 여기서는 구현만 한다. 정식 대상은 Windows 11이고,
 //! 다른 운영체제용 구현은 개발과 자동 테스트를 위한 것이다.
 
+mod activity;
 mod microphone;
+mod screen;
 mod secrets;
 mod speech;
 mod whisper;
 
+pub use activity::activity_sensor;
 pub use microphone::system_microphone;
+pub use screen::screen_grabber;
 pub use secrets::secret_store;
 pub use speech::system_speech;
 pub use whisper::{run_as_whisper_worker, whisper_engine};

@@ -266,6 +266,14 @@ button:disabled {
   flex: 1 1 200px;
 }
 
+.row > .field {
+  flex: 1 1 200px;
+}
+
+.hint + .row {
+  margin-top: 12px;
+}
+
 .row > .hint,
 .row > .problem {
   flex: 1 1 220px;
@@ -370,6 +378,36 @@ button:disabled {
 
 .memory-form .row {
   grid-column: 2;
+}
+
+.steps {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.usage {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.usage li > :first-child {
+  overflow-wrap: anywhere;
+}
+
+.usage li > :last-child {
+  flex: none;
+  color: var(--text-soft);
 }
 
 .models {

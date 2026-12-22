@@ -12,6 +12,8 @@
     "allow-send-message",
     "allow-cancel-reply",
     "allow-open-settings",
+    "allow-capture-screen",
+    "allow-discard-screen",
     "allow-synthesize-speech",
     "allow-listen",
     "allow-finish-listening",

@@ -26,6 +26,8 @@
     "allow-list-whisper-models",
     "allow-download-whisper-model",
     "allow-cancel-model-download",
-    "allow-remove-whisper-model"
+    "allow-remove-whisper-model",
+    "allow-proactive-status",
+    "allow-preview-proactive"
   ]
 }

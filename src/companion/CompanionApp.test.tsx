@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CharacterRenderer } from '../character/renderer';
 import type { ErrorPayload } from '../shared/generated/ErrorPayload';
 import type { ListenEvent } from '../shared/generated/ListenEvent';
+import type { ScreenOffer } from '../shared/generated/ScreenOffer';
+import type { Settings } from '../shared/generated/Settings';
 import type { TurnEvent } from '../shared/generated/TurnEvent';
 import { installFakeAudio } from '../test/fakeAudio';
 import { defaultSettings } from '../test/fixtures';
@@ -34,19 +36,31 @@ let synthesize: () => ArrayBuffer;
 /** 듣기를 끝낸다. */
 let heard: PromiseWithResolvers<string | null>;
 
-function start(notices: ErrorPayload[] = []) {
+const offer: ScreenOffer = {
+  preview: { id: 7, dataUrl: 'data:image/jpeg;base64,AAAA' },
+  destination: { host: 'api.example.com', locality: 'internet', insecure: false },
+};
+const withScreen: Settings = {
+  ...defaultSettings,
+  llm: { ...defaultSettings.llm, provider: 'openai_compatible' },
+  screen: { enabled: true },
+};
+
+function start(notices: ErrorPayload[] = [], settings = defaultSettings) {
   mockWindows('character');
   mockIPC(
     (command, args) => {
       calls(command, args);
       switch (command) {
         case 'bootstrap':
-          return { settings: defaultSettings, notices };
+          return { settings, notices };
         case 'synthesize_speech':
           return synthesize();
         case 'listen':
           heard = Promise.withResolvers();
           return heard.promise;
+        case 'capture_screen':
+          return offer;
       }
     },
     { shouldMockEvents: true },
@@ -73,7 +87,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('캐릭터를 눌러 말을 걸면 답변과 표정이 화면에 나온다', async () => {
   start();
   await say('안녕');
-  expect(calls).toHaveBeenCalledWith('send_message', { text: '안녕' });
+  expect(calls).toHaveBeenCalledWith('send_message', { text: '안녕', screen: null });
   expect(screen.getByRole('img', { name: '생각하는 중' })).toBeInTheDocument();
 
   const joy = { expression: 'joy', intensity: 0.8 } as const;
@@ -96,7 +110,7 @@ it('서버에 연결하지 못하면 한국어로 알리고 다시 보내거나 
 
   calls.mockClear();
   await userEvent.click(screen.getByRole('button', { name: '다시 보내기' }));
-  expect(calls).toHaveBeenCalledWith('send_message', { text: '안녕' });
+  expect(calls).toHaveBeenCalledWith('send_message', { text: '안녕', screen: null });
 });
 
 it('답변 도중에 말풍선을 닫으면 답변도 멈추고 다시 열리지 않는다', async () => {
@@ -209,7 +223,7 @@ it('말을 알아들으면 그대로 대화로 보낸다', async () => {
   await listening({ type: 'transcribing' });
   expect(bubble).toHaveTextContent('글로 옮기고 있어요');
   await settle(() => heard.resolve('오늘 날씨 어때요?'));
-  expect(calls).toHaveBeenCalledWith('send_message', { text: '오늘 날씨 어때요?' });
+  expect(calls).toHaveBeenCalledWith('send_message', { text: '오늘 날씨 어때요?', screen: null });
   expect(bubble).toHaveTextContent('오늘 날씨 어때요?');
   expect(bubble).not.toHaveTextContent('글로 옮기고 있어요');
 });
@@ -227,7 +241,7 @@ it('말을 알아듣지 못하면 이유를 알리고 글로 이어서 대화할
   );
   expect(screen.getByRole('status')).toHaveTextContent('마이크를 찾지 못했어요.');
   await userEvent.type(screen.getByRole('textbox'), '그럼 글로 할게요{Enter}');
-  expect(calls).toHaveBeenCalledWith('send_message', { text: '그럼 글로 할게요' });
+  expect(calls).toHaveBeenCalledWith('send_message', { text: '그럼 글로 할게요', screen: null });
 });
 
 it('듣는 중에 글을 보내면 듣기를 그만두고, 늦게 온 결과는 버린다', async () => {
@@ -240,7 +254,7 @@ it('듣는 중에 글을 보내면 듣기를 그만두고, 늦게 온 결과는 
   await settle(() => abandoned.resolve('늦게 도착한 말'));
   await listening({ type: 'transcribing' });
   const sent = calls.mock.calls.filter(([command]) => command === 'send_message');
-  expect(sent).toEqual([['send_message', { text: '아니에요' }]]);
+  expect(sent).toEqual([['send_message', { text: '아니에요', screen: null }]]);
   expect(screen.getByRole('status')).not.toHaveTextContent('글로 옮기고 있어요');
 });
 
@@ -252,4 +266,51 @@ it('캐릭터가 말하는 중에 마이크를 켜면 먼저 조용히 한다', 
   await talk();
   expect(audio.isPlaying()).toBe(false);
   expect(screen.getByRole('status')).not.toHaveTextContent('아주 긴 이야기');
+});
+
+async function pressScreenButton() {
+  await userEvent.click(await screen.findByRole('button', { name: '모락에게 말 걸기' }));
+  await userEvent.click(screen.getByRole('button', { name: '화면 보여 주기' }));
+  return screen.findByRole('img', { name: '보낼 화면 미리 보기' });
+}
+
+it('화면은 미리 보고 보여 주기를 눌러야 보낸다', async () => {
+  start([], withScreen);
+  expect(await pressScreenButton()).toHaveAttribute('src', offer.preview.dataUrl);
+  expect(screen.getByText(/인터넷을 통해 api\.example\.com/)).toBeInTheDocument();
+  expect(calls).not.toHaveBeenCalledWith('send_message', expect.anything());
+
+  await userEvent.click(screen.getByRole('button', { name: '보여 주기' }));
+  expect(calls).toHaveBeenCalledWith('send_message', {
+    text: '지금 내 화면이에요. 같이 봐 주세요.',
+    screen: 7,
+  });
+  expect(screen.queryByRole('img', { name: '보낼 화면 미리 보기' })).not.toBeInTheDocument();
+});
+
+it('화면을 붙이고 궁금한 것을 적어 보낼 수 있다. 다음 말에는 붙지 않는다', async () => {
+  start([], withScreen);
+  await pressScreenButton();
+  await userEvent.type(screen.getByRole('textbox'), '이 오류가 뭐예요?{Enter}');
+  await userEvent.type(screen.getByRole('textbox'), '고마워요{Enter}');
+  const sent = calls.mock.calls.filter(([command]) => command === 'send_message').map(([, args]) => args);
+  expect(sent).toEqual([
+    { text: '이 오류가 뭐예요?', screen: 7 },
+    { text: '고마워요', screen: null },
+  ]);
+});
+
+it('보내지 않기로 하면 그림을 지운다', async () => {
+  start([], withScreen);
+  await pressScreenButton();
+  await userEvent.click(screen.getByRole('button', { name: '그만두기' }));
+  expect(calls).toHaveBeenCalledWith('discard_screen', {});
+  expect(screen.queryByRole('img', { name: '보낼 화면 미리 보기' })).not.toBeInTheDocument();
+  expect(calls).not.toHaveBeenCalledWith('send_message', expect.anything());
+});
+
+it('체험 모드에서는 켜 두어도 화면 버튼이 없다', async () => {
+  start([], { ...withScreen, llm: defaultSettings.llm });
+  await userEvent.click(await screen.findByRole('button', { name: '모락에게 말 걸기' }));
+  expect(screen.queryByRole('button', { name: '화면 보여 주기' })).not.toBeInTheDocument();
 });

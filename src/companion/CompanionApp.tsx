@@ -15,11 +15,14 @@ const CHARACTER_LOAD_FAILED = {
   settingsTab: 'character',
 } as const;
 
+/** 화면만 보내고 따로 적은 말이 없을 때 */
+const DEFAULT_SCREEN_TEXT = '지금 내 화면이에요. 같이 봐 주세요.';
+
 export function CompanionApp() {
   const renderer = useRef<CharacterRenderer | null>(null);
   const companion = useCompanion(renderer);
-  const { state, settings, speaking, listening, send, stop, hush, dismiss, talk, setHovered, report } =
-    companion;
+  const { state, settings, speaking, listening, screen } = companion;
+  const { send, stop, hush, dismiss, talk, showScreen, setHovered, report } = companion;
   const [inputOpen, setInputOpen] = useState(false);
 
   const toggleInput = useCallback(() => setInputOpen((open) => !open), []);
@@ -33,13 +36,16 @@ export function CompanionApp() {
   if (!settings) return null;
   const { name, packId } = settings.character;
   const busy = state.phase !== 'idle';
+  // 체험 모드는 그림을 볼 수 없어서 화면 버튼을 보여 주지 않는다.
+  const canShowScreen = settings.screen.enabled && settings.llm.provider !== 'demo';
 
   return (
     <main className="companion">
-      {(state.bubbleOpen || listening.stage !== 'off') && (
+      {(state.bubbleOpen || listening.stage !== 'off' || screen.offer) && (
         <SpeechBubble
           phase={state.phase}
           listening={listening}
+          screen={screen.offer}
           said={state.said}
           reply={state.reply}
           notice={state.notice}
@@ -48,6 +54,8 @@ export function CompanionApp() {
           onRetry={() => state.retryText && send(state.retryText)}
           onOpenSettings={openSettings}
           onHush={hush}
+          onAcceptScreen={() => send(DEFAULT_SCREEN_TEXT)}
+          onDropScreen={screen.drop}
           onClose={dismiss}
           onHoverChange={setHovered}
         />
@@ -67,7 +75,10 @@ export function CompanionApp() {
             name={name}
             busy={busy}
             listening={settings.stt.provider === 'off' ? null : listening.stage}
-            onSend={send}
+            screen={!canShowScreen ? 'unavailable' : screen.offer ? 'attached' : 'available'}
+            onShowScreen={showScreen}
+            onDropScreen={screen.drop}
+            onSend={(text) => send(text || DEFAULT_SCREEN_TEXT)}
             onStop={stop}
             onListen={talk}
             onFinishListening={listening.finish}

@@ -1,7 +1,8 @@
 //! 앱이 쓰는 창.
 
 use companion_core::error::SettingsTab;
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use companion_core::screen::ScreenArea;
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub const CHARACTER: &str = "character";
 pub const SETTINGS: &str = "settings";
@@ -12,7 +13,7 @@ const SETTINGS_TAB_EVENT: &str = "settings-tab";
 pub fn create_character(app: &AppHandle, always_on_top: bool) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, CHARACTER, WebviewUrl::App("index.html".into()))
         .title("Desk Companion")
-        .inner_size(340.0, 500.0)
+        .inner_size(340.0, 600.0)
         .transparent(true)
         .decorations(false)
         .shadow(false)
@@ -21,6 +22,22 @@ pub fn create_character(app: &AppHandle, always_on_top: bool) -> tauri::Result<(
         .resizable(false)
         .build()?;
     Ok(())
+}
+
+/// 창이 놓인 모니터 전체.
+pub fn monitor_of(window: &WebviewWindow) -> Option<ScreenArea> {
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten())?;
+    let (position, size) = (monitor.position(), monitor.size());
+    Some(ScreenArea {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+    })
 }
 
 /// 설정 창을 열거나, 이미 열려 있으면 앞으로 가져온다.

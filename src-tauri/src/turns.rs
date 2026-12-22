@@ -15,7 +15,8 @@ use crate::windows::CHARACTER;
 const TURN_EVENT: &str = "turn";
 const MEMORIES_CHANGED_EVENT: &str = "memories-changed";
 
-struct CharacterWindow(AppHandle);
+/// 대화 진행 상황을 캐릭터 창에 전달한다.
+pub struct CharacterWindow(pub AppHandle);
 
 impl TurnSink for CharacterWindow {
     fn emit(&self, event: TurnEvent) {
