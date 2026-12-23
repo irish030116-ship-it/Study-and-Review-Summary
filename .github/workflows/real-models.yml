@@ -1,0 +1,65 @@
+# 모의 서버 대신 진짜 모델로 한국어 대화와 음성을 확인한다. 얼마나 자연스러운지는 출력을 읽고 판단한다.
+name: 진짜 모델
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/real-models.yml
+      - crates/companion-core/examples/chat.rs
+      - crates/companion-platform/examples/voice.rs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-models-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  chat:
+    name: 대화 (${{ matrix.model }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # README에서 권하는 모델
+        model: ['qwen3.5:4b', 'gemma4:e4b-it-qat']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: chat
+      - run: cargo build -p companion-core --example chat
+      - name: Ollama 설치
+        run: curl -fsSL https://ollama.com/install.sh | sh
+      - run: ollama pull '${{ matrix.model }}'
+      - run: .github/scripts/run.sh --show "대화 ${{ matrix.model }}" target/debug/examples/chat http://localhost:11434/v1 '${{ matrix.model }}'
+
+  voice:
+    name: 음성 (Windows 한국어 음성과 Whisper)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - run: .github/scripts/run.sh "빌드" cargo build --release -p companion-platform --example voice
+      - name: 한국어 음성 설치
+        run: |
+          .github/scripts/run.sh --show "한국어 음성 설치" powershell -NoProfile -Command "
+            \$ErrorActionPreference = 'Stop'
+            foreach (\$name in 'Language.Basic~~~ko-KR~0.0.1.0', 'Language.TextToSpeech~~~ko-KR~0.0.1.0') {
+              Add-WindowsCapability -Online -Name \$name
+            }"
+      - run: .github/scripts/run.sh --show "음성 small" target/release/examples/voice small target/models
+      - run: .github/scripts/run.sh --show "음성 large-v3-turbo-q5_0" target/release/examples/voice large-v3-turbo-q5_0 target/models

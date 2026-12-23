@@ -585,6 +585,7 @@ dependencies = [
  "companion-core",
  "cpal",
  "keyring",
+ "serde_json",
  "tokio",
  "tracing",
  "whisper-rs",
