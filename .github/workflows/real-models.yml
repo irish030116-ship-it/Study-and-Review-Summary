@@ -40,26 +40,30 @@ jobs:
           shared-key: chat
       - run: cargo build -p companion-core --example chat
       - name: Ollama 설치
-        run: curl -fsSL https://ollama.com/install.sh | sh
-      - run: ollama pull '${{ matrix.model }}'
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          timeout 60 sh -c 'until curl -sf http://localhost:11434/api/version; do sleep 1; done'
+      - run: .github/scripts/run.sh "모델 받기" ollama pull '${{ matrix.model }}'
       - run: .github/scripts/run.sh --show "대화 ${{ matrix.model }}" target/debug/examples/chat http://localhost:11434/v1 '${{ matrix.model }}'
 
   voice:
     name: 음성 (Windows 한국어 음성과 Whisper)
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-      - run: .github/scripts/run.sh "빌드" cargo build --release -p companion-platform --example voice
-      - name: 한국어 음성 설치
+      # 음성 설치에 25분 넘게 걸려서 빌드와 함께 한다.
+      - name: 한국어 음성 설치와 빌드
         run: |
-          .github/scripts/run.sh --show "한국어 음성 설치" powershell -NoProfile -Command "
+          .github/scripts/run.sh "한국어 음성 설치" powershell -NoProfile -Command "
             \$ErrorActionPreference = 'Stop'
             foreach (\$name in 'Language.Basic~~~ko-KR~0.0.1.0', 'Language.TextToSpeech~~~ko-KR~0.0.1.0') {
               Add-WindowsCapability -Online -Name \$name
-            }"
+            }" &
+          .github/scripts/run.sh "빌드" cargo build --release -p companion-platform --example voice --features local-whisper
+          wait $!
       - run: .github/scripts/run.sh --show "음성 small" target/release/examples/voice small target/models
       - run: .github/scripts/run.sh --show "음성 large-v3-turbo-q5_0" target/release/examples/voice large-v3-turbo-q5_0 target/models

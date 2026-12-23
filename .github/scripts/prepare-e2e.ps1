@@ -7,6 +7,9 @@ $ErrorActionPreference = 'Stop'
 
 $os = Get-CimInstance Win32_OperatingSystem
 "$($os.Caption) $($os.Version), $env:PROCESSOR_ARCHITECTURE"
+# 마우스와 키보드로 조작하려면 로그인한 화면이 있고, 다른 창이 위를 덮지 않아야 한다.
+"세션 $((Get-Process -Id $PID).SessionId), 대화형: $([Environment]::UserInteractive)"
+'describe' | & $env:E2E_DESKTOP_TOOL | ConvertFrom-Json
 
 # WebView2의 버전이 적힌 곳: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
 $client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'

@@ -77,6 +77,10 @@ jobs:
           # GitHub가 주는 Windows 11은 Arm뿐이라서 x64 앱이 Windows의 에뮬레이션으로 돈다.
           - name: Windows 11
             os: windows-11-arm
+    env:
+      E2E_APP: ${{ github.workspace }}\e2e-app\desk-companion.exe
+      E2E_DESKTOP_TOOL: ${{ github.workspace }}\e2e-app\desktop.exe
+      TAURI_DRIVER: ${{ github.workspace }}\e2e-app\tauri-driver.exe
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -87,12 +91,7 @@ jobs:
           name: e2e-app
           path: e2e-app
       - run: .github/scripts/run.sh --show "환경 (${{ matrix.name }})" pwsh -NoProfile -File .github/scripts/prepare-e2e.ps1
-      - name: 앱을 띄워 조작하기
-        env:
-          E2E_APP: ${{ github.workspace }}\e2e-app\desk-companion.exe
-          E2E_DESKTOP_TOOL: ${{ github.workspace }}\e2e-app\desktop.exe
-          TAURI_DRIVER: ${{ github.workspace }}\e2e-app\tauri-driver.exe
-        run: .github/scripts/run.sh "실제 앱 (${{ matrix.name }})" npm run e2e
+      - run: .github/scripts/run.sh "실제 앱 (${{ matrix.name }})" npm run e2e
 
   installer:
     name: 설치 파일

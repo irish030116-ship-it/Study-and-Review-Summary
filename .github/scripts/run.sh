@@ -33,7 +33,12 @@ if [ "$status" -eq 0 ]; then
   echo "::notice title=통과: $title::${summary:-성공}"
 else
   details=$({
-    grep -nE '(^|\s)(error|warning)(\[|:)|^not ok|panicked|FAILED|^  error:|Error:' "$log" | head -n 40
+    {
+      # 실패한 실제 앱 테스트와 그 까닭. 까닭은 여러 줄일 수 있다.
+      awk '/^  [A-Za-z_]+:/ { why = /^  error:/ } /^  \.\.\./ { why = 0 } /^not ok|^ *# 참고/ || why' "$log"
+      # 컴파일러와 Rust 테스트의 오류
+      grep -nE '^(error|warning)(\[|:)|^Error:|panicked|FAILED' "$log"
+    } | head -n 150
     echo '--- 마지막 출력 ---'
     tail -n 60 "$log"
   } | cut -c 1-400 | escape)
