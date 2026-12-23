@@ -24,9 +24,16 @@ export class Desktop {
     await sleep(250);
   }
 
+  /** 테스트가 실패했을 때 화면에 무엇이 있었는지. 다른 사람의 창이 끼어들 수 없는 화면에서는 비어 있다. */
+  async describe() {
+    return [];
+  }
+
+  /** 바로 떼면 GTK가 막 연 메뉴를 다시 닫을 때가 있어서 사람만큼 누르고 있는다. */
   async click(point, button = 'left') {
     await this.move(point);
     await this.button(button, 'down');
+    await sleep(80);
     await this.button(button, 'up');
   }
 
@@ -40,11 +47,9 @@ export class Desktop {
   async drag(from, to) {
     await this.move(from);
     await this.button('left', 'down');
-    // 진짜 마우스는 조금씩 움직이기 시작한다. 처음부터 크게 움직이면 그만큼 덜 따라온다.
     const steps = 10;
-    const nudged = (axis) => from[axis] + Math.sign(to[axis] - from[axis]) * 6 * this.scale;
-    for (let step = 0; step <= steps; step += 1) {
-      const at = (axis) => Math.round(nudged(axis) + ((to[axis] - nudged(axis)) * step) / steps);
+    for (let step = 1; step <= steps; step += 1) {
+      const at = (axis) => Math.round(from[axis] + ((to[axis] - from[axis]) * step) / steps);
       await this.point(at('x'), at('y'));
       await sleep(20);
     }

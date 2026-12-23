@@ -7,7 +7,7 @@ use companion_core::endpoint::{Endpoint, EndpointInfo};
 use companion_core::error::{ErrorCode, ErrorPayload, SettingsTab};
 use companion_core::ipc::{AppInfo, Bootstrap, ProactiveStatus, ScreenOffer};
 use companion_core::llm::create_llm;
-use companion_core::placement::HitRegion;
+use companion_core::placement::{Grip, HitRegion};
 use companion_core::screen::PREVIEW_LIFETIME;
 use companion_core::secrets::{KeySource, KeyStatus, Secret, SecretSlot, configured_key};
 use companion_core::settings::Settings;
@@ -311,8 +311,8 @@ pub fn set_hit_regions(state: State<'_, Shared>, regions: Vec<HitRegion>) {
 }
 
 #[tauri::command]
-pub fn start_dragging(window: WebviewWindow, state: State<'_, Shared>) {
-    character::start_dragging(&window, &state);
+pub fn start_dragging(window: WebviewWindow, state: State<'_, Shared>, grip: Grip) {
+    character::start_dragging(window, state.inner().clone(), grip);
 }
 
 #[tauri::command]

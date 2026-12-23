@@ -191,6 +191,14 @@ impl HitRegion {
     }
 }
 
+/// 캐릭터를 끌려고 잡은 곳. 창의 왼쪽 위에서 잰 논리 픽셀이다.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Grip {
+    pub x: f64,
+    pub y: f64,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

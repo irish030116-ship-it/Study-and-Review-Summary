@@ -1,6 +1,6 @@
 /** 진짜 마우스로 캐릭터 창을 다루는 테스트. 화면 배율마다 파일을 따로 두고 함께 돌린다. */
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { TestApp } from './app.mjs';
 import { cannotUseDesktop, startDesktop } from './desktop/index.mjs';
@@ -20,6 +20,11 @@ export function testPointer({ scale: wanted }) {
     scale = desktop.scale;
     app = await TestApp.launch(desktop.env);
   });
+  // 다른 창이 가려서 실패했는지 알 수 있게 남긴다.
+  afterEach(async (context) => {
+    if (context.passed) return;
+    for (const line of await desktop.describe()) context.diagnostic(`참고 ${line}`);
+  });
   after(async () => {
     await app?.close();
     desktop?.close();
@@ -28,7 +33,7 @@ export function testPointer({ scale: wanted }) {
   const characterWindow = () => desktop.window('Desk Companion');
   const feet = ({ x, y, width, height }) => ({ x: x + width / 2, y: y + height });
 
-  function assertNear(actual, expected, tolerance = 8 * scale) {
+  function assertNear(actual, expected, tolerance = 2 * scale) {
     for (const axis of ['x', 'y']) {
       const off = Math.abs(actual[axis] - expected[axis]);
       assert.ok(

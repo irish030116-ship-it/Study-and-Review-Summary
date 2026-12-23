@@ -11,6 +11,7 @@ import { loadCharacter } from '../character/loadCharacter';
 import type { HitArea } from '../character/manifest';
 import type { CharacterRenderer } from '../character/renderer';
 import type { Emotion } from '../shared/generated/Emotion';
+import type { Grip } from '../shared/generated/Grip';
 import { usePressOrDrag } from './usePressOrDrag';
 
 /** 휠 한 칸이 100픽셀쯤이다. 터치패드의 작은 움직임은 모아서 센다. */
@@ -23,7 +24,7 @@ interface Props {
   /** 입 모양은 초당 수십 번 바뀌기 때문에 React를 거치지 않고 렌더러를 직접 부른다. */
   rendererRef: RefObject<CharacterRenderer | null>;
   onPress: () => void;
-  onDragStart: () => void;
+  onDragStart: (grip: Grip) => void;
   /** Ctrl을 누르고 휠을 굴렸다. 1이면 크게, -1이면 작게 */
   onZoom: (direction: 1 | -1) => void;
   onMenu: () => void;

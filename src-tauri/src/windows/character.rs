@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use companion_core::error::ErrorPayload;
 use companion_core::geometry::Rect;
 use companion_core::ipc::CharacterRequest;
-use companion_core::placement::{Anchor, Display, HitRegion, Insets, place, window_size};
+use companion_core::placement::{Anchor, Display, Grip, HitRegion, Insets, place, window_size};
 use companion_core::settings::WindowSettings;
 use companion_core::sync::lock;
 use companion_platform::{Pointer, PointerState};
@@ -32,6 +32,8 @@ const CHECK_DISPLAYS_EVERY: Duration = Duration::from_secs(3);
 const WATCH_CLOSELY: Duration = Duration::from_millis(30);
 const WATCH_LOOSELY: Duration = Duration::from_millis(100);
 const NEARBY_PIXELS: f64 = 250.0;
+/// 끄는 동안 창을 포인터에 맞추는 간격. 144Hz 모니터가 화면을 한 번 그리는 7ms보다 짧다.
+const FOLLOW_EVERY: Duration = Duration::from_millis(6);
 /// 운영체제가 정한 자리에 창을 놓아 주지 않을 때 다시 시도하는 횟수
 const MAX_CORRECTIONS: u8 = 3;
 
@@ -126,10 +128,47 @@ pub fn apply(app: &AppHandle, state: &AppState, settings: &WindowSettings) {
     arrange(&window, state);
 }
 
-/// 운영체제에 창 이동을 맡긴다. 다 옮기면 [`watch`]가 자리를 저장한다.
-pub fn start_dragging(window: &WebviewWindow, state: &AppState) {
-    lock(&state.character.0).dragged = true;
-    warn_if_failed(window.start_dragging());
+/// 버튼을 뗄 때까지 창이 포인터를 따라가게 한다. 다 옮기면 [`watch`]가 자리를 저장한다.
+///
+/// 운영체제의 창 끌기를 빌리면, 놓는 순간 Windows가 창의 위쪽 끝을 화면 안으로 끌어내린다. 창의 위쪽은
+/// 말풍선이 들어갈 빈 자리라서, 그러면 캐릭터를 화면 위쪽에 둘 수 없다.
+pub fn start_dragging(window: WebviewWindow, state: Shared, grip: Grip) {
+    let pointer = Pointer::open();
+    if pointer.state().is_none() {
+        // 포인터를 알 수 없는 운영체제에서는 맡기는 수밖에 없다.
+        lock(&state.character.0).dragged = true;
+        return warn_if_failed(window.start_dragging());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        warn_if_failed(follow(&pointer, &window, &state, grip));
+    });
+}
+
+fn follow(pointer: &Pointer, window: &WebviewWindow, state: &AppState, grip: Grip) -> tauri::Result<()> {
+    let mut scale_factor = window.scale_factor()?;
+    // 창의 왼쪽 위에서 잡은 곳까지의 거리(실제 픽셀)
+    let pixels = |length: f64| (length * scale_factor).round() as i32;
+    let mut held = (pixels(grip.x), pixels(grip.y));
+    while let Some(now) = pointer.state() {
+        let corner = window.outer_position()?;
+        let current = window.scale_factor()?;
+        if current != scale_factor {
+            // 배율이 다른 모니터로 넘어가면 운영체제가 창의 크기와 자리를 바꾼다. 거기서부터 다시 따라간다.
+            scale_factor = current;
+            held = (now.x - corner.x, now.y - corner.y);
+        }
+        let target = PhysicalPosition::new(now.x - held.0, now.y - held.1);
+        if target != corner {
+            lock(&state.character.0).dragged = true;
+            window.set_position(target)?;
+        }
+        // 버튼을 뗀 자리까지 옮긴 다음에 끝낸다.
+        if !now.pressed {
+            break;
+        }
+        std::thread::sleep(FOLLOW_EVERY);
+    }
+    Ok(())
 }
 
 /// 숨겨 두었더라도 다시 보여 주고 앞으로 가져온다.

@@ -3,6 +3,7 @@ import type { CharacterRenderer } from '../character/renderer';
 import { events } from '../shared/events';
 import type { CharacterRequest } from '../shared/generated/CharacterRequest';
 import type { ErrorPayload } from '../shared/generated/ErrorPayload';
+import type { Grip } from '../shared/generated/Grip';
 import type { Insets } from '../shared/generated/Insets';
 import type { SettingsTab } from '../shared/generated/SettingsTab';
 import { commands } from '../shared/ipc';
@@ -34,7 +35,10 @@ export function CompanionApp() {
 
   const toggleInput = useCallback(() => setInputOpen((open) => !open), []);
   const closeInput = useCallback(() => setInputOpen(false), []);
-  const startDragging = useCallback(() => void commands.startDragging().catch(report), [report]);
+  const startDragging = useCallback(
+    (grip: Grip) => void commands.startDragging(grip).catch(report),
+    [report],
+  );
   const showMenu = useCallback(() => void commands.showMenu().catch(report), [report]);
   const openSettings = useCallback(
     (tab?: SettingsTab) => void commands.openSettings(tab).catch(report),

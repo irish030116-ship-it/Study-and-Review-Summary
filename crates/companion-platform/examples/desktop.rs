@@ -21,9 +21,14 @@ mod desktop {
     use std::sync::mpsc;
 
     use companion_core::geometry::Rect;
-    use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use serde_json::json;
+    use windows::Win32::Foundation::{COLORREF, CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+    use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
     use windows::Win32::Graphics::Gdi::CreateSolidBrush;
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::System::Threading::{
+        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    };
     use windows::Win32::UI::HiDpi::{
         DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetProcessDpiAwarenessContext,
     };
@@ -34,12 +39,13 @@ mod desktop {
         VK_ESCAPE, VK_HOME, VK_RETURN,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowW, GWL_EXSTYLE, GetForegroundWindow,
-        GetMessageW, GetSystemMetrics, GetWindowLongW, GetWindowRect, IsWindowVisible, MSG, RegisterClassW,
-        SM_CXSCREEN, SM_CYSCREEN, SetCursorPos, WINDOW_EX_STYLE, WNDCLASSW, WS_EX_TOPMOST, WS_POPUP,
-        WS_VISIBLE,
+        CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, FindWindowW, GA_ROOT, GWL_EXSTYLE,
+        GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW, GetSystemMetrics,
+        GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MSG,
+        RegisterClassW, SM_CXSCREEN, SM_CYSCREEN, SetCursorPos, WINDOW_EX_STYLE, WNDCLASSW, WS_EX_TOPMOST,
+        WS_POPUP, WS_VISIBLE, WindowFromPoint,
     };
-    use windows::core::{HSTRING, w};
+    use windows::core::{BOOL, HSTRING, PWSTR, w};
 
     type Answer = Result<String, Box<dyn Error>>;
 
@@ -62,6 +68,7 @@ mod desktop {
         match (command, words.as_slice()) {
             ("screen", _) => Ok(screen()),
             ("window", _) => Ok(window(rest)),
+            ("describe", _) => describe(),
             // SAFETY: 값을 읽기만 한다.
             ("front", _) => Ok(id(unsafe { GetForegroundWindow() })),
             ("open", [x, y, width, height]) => open(x.parse()?, y.parse()?, width.parse()?, height.parse()?),
@@ -114,15 +121,104 @@ mod desktop {
             if !IsWindowVisible(window).as_bool() || GetWindowRect(window, &raw mut area).is_err() {
                 return String::new();
             }
-            let on_top = GetWindowLongW(window, GWL_EXSTYLE).cast_unsigned() & WS_EX_TOPMOST.0 != 0;
             let (width, height) = (area.right - area.left, area.bottom - area.top);
             format!(
-                "{} {} {} {width} {height} {on_top}",
+                "{} {} {} {width} {height} {}",
                 id(window),
                 area.left,
-                area.top
+                area.top,
+                is_on_top(window)
             )
         }
+    }
+
+    fn is_on_top(window: HWND) -> bool {
+        // SAFETY: 값을 읽기만 한다.
+        let style = unsafe { GetWindowLongW(window, GWL_EXSTYLE) };
+        style.cast_unsigned() & WS_EX_TOPMOST.0 != 0
+    }
+
+    /// 지금 화면이 어떤지 사람이 읽을 문장들로 알려 준다(JSON 배열). 테스트가 실패한 까닭을 찾을 때 쓴다.
+    fn describe() -> Answer {
+        let mut pointer = POINT::default();
+        let mut windows: Vec<HWND> = Vec::new();
+        // SAFETY: 값을 읽기만 한다. `windows`는 창을 다 셀 때까지 살아 있다.
+        let (under, front) = unsafe {
+            GetCursorPos(&raw mut pointer)?;
+            EnumWindows(Some(collect), LPARAM(&raw mut windows as isize))?;
+            (
+                GetAncestor(WindowFromPoint(pointer), GA_ROOT),
+                GetForegroundWindow(),
+            )
+        };
+        let mut lines = vec![
+            format!("포인터 {},{} 아래: {}", pointer.x, pointer.y, about(under)),
+            format!("맨 앞: {}", about(front)),
+        ];
+        lines.extend(
+            windows
+                .into_iter()
+                .take(12)
+                .map(|window| format!("창: {}", about(window))),
+        );
+        Ok(json!(lines).to_string())
+    }
+
+    /// 위에 있는 창부터 하나씩 온다. 화면에 실제로 보이는 창만 모은다.
+    extern "system" fn collect(window: HWND, windows: LPARAM) -> BOOL {
+        let mut area = RECT::default();
+        let mut cloaked = 0_u32;
+        // SAFETY: `describe`가 넘긴 목록이고, 창을 세는 동안에는 이 함수만 쓴다. 나머지는 값을 읽기만 한다.
+        unsafe {
+            let _ = DwmGetWindowAttribute(
+                window,
+                DWMWA_CLOAKED,
+                (&raw mut cloaked).cast(),
+                size_of::<u32>() as u32,
+            );
+            let has_area = GetWindowRect(window, &raw mut area).is_ok() && area.right > area.left;
+            if IsWindowVisible(window).as_bool() && cloaked == 0 && has_area {
+                (*(windows.0 as *mut Vec<HWND>)).push(window);
+            }
+        }
+        true.into()
+    }
+
+    /// 창의 제목, 종류, 프로그램, 자리와 크기.
+    fn about(window: HWND) -> String {
+        let (mut title, mut class, mut program) = ([0; 64], [0; 64], [0; 260]);
+        let (mut process, mut length) = (0, program.len() as u32);
+        let mut area = RECT::default();
+        // SAFETY: 값을 읽기만 한다. 연 핸들은 바로 닫는다. 읽지 못한 값은 빈 채로 둔다.
+        let (title_length, class_length) = unsafe {
+            let _ = GetWindowRect(window, &raw mut area);
+            GetWindowThreadProcessId(window, Some(&raw mut process));
+            if let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process) {
+                let path = PWSTR(program.as_mut_ptr());
+                let _ = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, path, &raw mut length);
+                let _ = CloseHandle(handle);
+            }
+            (
+                GetWindowTextW(window, &mut title),
+                GetClassNameW(window, &mut class),
+            )
+        };
+        let text = |buffer: &[u16], length: i32| String::from_utf16_lossy(&buffer[..length as usize]);
+        let path = String::from_utf16_lossy(&program);
+        format!(
+            "\"{}\" [{}] {} {},{} {}x{}{}",
+            text(&title, title_length),
+            text(&class, class_length),
+            path.trim_end_matches('\0')
+                .rsplit('\\')
+                .next()
+                .unwrap_or_default(),
+            area.left,
+            area.top,
+            area.right - area.left,
+            area.bottom - area.top,
+            if is_on_top(window) { " 항상 위" } else { "" },
+        )
     }
 
     fn id(window: HWND) -> String {

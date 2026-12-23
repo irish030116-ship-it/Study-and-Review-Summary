@@ -51,8 +51,17 @@ pub fn refresh_tray(app: &AppHandle) {
     }
 }
 
+/// 메뉴를 닫을 때까지 기다린다.
 pub fn popup(window: &WebviewWindow) -> tauri::Result<()> {
-    window.popup_menu(&build(window.app_handle())?)
+    let menu = build(window.app_handle())?;
+    #[cfg(windows)]
+    let keyboard = companion_platform::KeyboardFocus::of(window.hwnd()?);
+    #[cfg(windows)]
+    window.run_on_main_thread(move || keyboard.release())?;
+    let shown = window.popup_menu(&menu);
+    #[cfg(windows)]
+    window.run_on_main_thread(move || keyboard.restore())?;
+    shown
 }
 
 fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {

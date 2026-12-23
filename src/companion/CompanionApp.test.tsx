@@ -355,20 +355,20 @@ it('메뉴에서 시킨 일을 하지 못하면 이유를 말풍선으로 알린
 it('조금 흔들려도 누른 것으로 보고, 끌면 창을 옮긴다', async () => {
   start();
   const target = await character();
-  const drags = () => calls.mock.calls.filter(([command]) => command === 'start_dragging').length;
+  const drags = () => calls.mock.calls.filter(([command]) => command === 'start_dragging');
   fireEvent.mouseDown(target, { screenX: 100, screenY: 100 });
   fireEvent.mouseMove(target, { screenX: 102, screenY: 101, buttons: 1 });
   fireEvent.mouseUp(target);
   fireEvent.click(target);
   expect(screen.getByRole('textbox')).toBeInTheDocument();
-  expect(drags()).toBe(0);
+  expect(drags()).toEqual([]);
 
-  fireEvent.mouseDown(target, { screenX: 100, screenY: 100 });
+  fireEvent.mouseDown(target, { screenX: 100, screenY: 100, clientX: 40, clientY: 30 });
   // 빠르게 끌면 첫 움직임부터 캐릭터 밖이다.
   fireEvent.mouseMove(document.body, { screenX: 180, screenY: 100, buttons: 1 });
   fireEvent.mouseMove(document.body, { screenX: 260, screenY: 100, buttons: 1 });
   fireEvent.click(target);
-  expect(drags()).toBe(1);
+  expect(drags()).toEqual([['start_dragging', { grip: { x: 40, y: 30 } }]]);
   expect(screen.getByRole('textbox')).toBeInTheDocument();
 });
 

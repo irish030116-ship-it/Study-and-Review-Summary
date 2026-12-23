@@ -6,6 +6,8 @@
 mod activity;
 #[cfg(windows)]
 mod click_through;
+#[cfg(windows)]
+mod focus;
 mod microphone;
 mod pointer;
 mod screen;
@@ -17,6 +19,8 @@ mod whisper;
 pub use activity::activity_sensor;
 #[cfg(windows)]
 pub use click_through::ClickThrough;
+#[cfg(windows)]
+pub use focus::KeyboardFocus;
 pub use microphone::system_microphone;
 pub use pointer::{Pointer, PointerState};
 pub use screen::screen_grabber;

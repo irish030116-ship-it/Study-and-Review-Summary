@@ -3,6 +3,7 @@ import type { AppInfo } from './generated/AppInfo';
 import type { Bootstrap } from './generated/Bootstrap';
 import type { EndpointInfo } from './generated/EndpointInfo';
 import type { ErrorPayload } from './generated/ErrorPayload';
+import type { Grip } from './generated/Grip';
 import type { HitRegion } from './generated/HitRegion';
 import type { KeyStatus } from './generated/KeyStatus';
 import type { Memory } from './generated/Memory';
@@ -33,7 +34,7 @@ export const commands = {
   discardScreen: () => invoke<void>('discard_screen'),
   /** 마우스로 누를 수 있는 곳을 알린다. 나머지는 마우스가 통과한다. */
   setHitRegions: (regions: HitRegion[]) => invoke<void>('set_hit_regions', { regions }),
-  startDragging: () => invoke<void>('start_dragging'),
+  startDragging: (grip: Grip) => invoke<void>('start_dragging', { grip }),
   /** 허용 범위를 벗어나면 Rust가 바로잡는다. */
   setCharacterScale: (scale: number) => invoke<void>('set_character_scale', { scale }),
   showMenu: () => invoke<void>('show_menu'),

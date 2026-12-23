@@ -46,6 +46,7 @@ export class WindowsDesktop extends Desktop {
   wheel = (clicks) => this.#ask('wheel', clicks);
   key = (name, action) => this.#ask('key', name, action);
   frontWindow = () => this.#ask('front');
+  describe = async () => JSON.parse(await this.#ask('describe'));
 
   async window(title) {
     const found = await this.#ask('window', title);
