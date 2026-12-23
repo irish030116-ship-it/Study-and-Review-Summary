@@ -27,10 +27,17 @@ after(async () => {
   await server?.close();
 });
 
-async function speak() {
-  await app.session.waitForElement('[data-stage="listening"]');
-  await promisify(execFile)(PLAY[0], [...PLAY.slice(1), voice]);
+/** 마이크 버튼을 누르고 듣기 시작할 때까지 기다린다. 시작하지 못하면 캐릭터가 말한 이유를 알려 준다. */
+async function startListening() {
+  await app.talk();
+  try {
+    await app.session.waitForElement('[data-stage="listening"]');
+  } catch {
+    assert.fail(`듣지 못함: ${await app.bubble()}`);
+  }
 }
+
+const speak = () => promisify(execFile)(PLAY[0], [...PLAY.slice(1), voice]);
 
 test('음성 인식을 쓸 수 없으면 이유를 알리고 글로 이어서 대화한다', async () => {
   await app.talk();
@@ -41,7 +48,7 @@ test('음성 인식을 쓸 수 없으면 이유를 알리고 글로 이어서 �
 
 test('마이크로 말하면 알아듣고 답한다', { skip: !PLAY }, async () => {
   await app.connect(server);
-  await app.talk();
+  await startListening();
   await speak();
   const bubble = await app.reply('천천히 이야기해 주세요');
   assert.ok(bubble.includes(HEARD), bubble);
@@ -57,13 +64,12 @@ test('마이크로 말하면 알아듣고 답한다', { skip: !PLAY }, async () 
 
 test('듣는 도중에 그만두면 아무것도 보내지 않는다', { skip: !PLAY }, async () => {
   const [recordings, chats] = [server.recordings.length, server.chats.length];
-  await app.talk();
-  await app.session.waitForElement('[data-stage="listening"]');
+  await startListening();
   await (await app.session.button('말풍선 닫기')).click();
   await app.session.waitFor('말풍선이 닫힘', () =>
     app.session.run(() => document.querySelector('.bubble') === null),
   );
-  await promisify(execFile)(PLAY[0], [...PLAY.slice(1), voice]);
+  await speak();
   assert.deepEqual([server.recordings.length, server.chats.length], [recordings, chats]);
 });
 
@@ -73,7 +79,7 @@ test('이 PC의 Whisper로 인식한다', { skip: !PLAY || !EMPTY_MODEL }, async
   await app.configure({ stt: { provider: 'local_whisper' } });
   const recordings = server.recordings.length;
   await app.character();
-  await app.talk();
+  await startListening();
   await speak();
   await app.session.waitForElement('[data-stage="transcribing"]');
   // 빈 모델은 제대로 알아듣지 못한다. 인식기가 끝까지 돌고 대화가 이어지는지만 본다.

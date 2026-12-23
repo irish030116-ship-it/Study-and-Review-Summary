@@ -39,6 +39,11 @@ if (([version]$version).Major -ne ([version]$webview).Major) {
 $sound = Get-CimInstance Win32_SoundDevice | Where-Object Status -eq 'OK'
 if ($sound) {
   "소리 장치: $($sound.Name -join ', ')"
+  $access = 'Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
+  foreach ($key in "HKLM:\$access", "HKCU:\$access", "HKCU:\$access\NonPackaged") {
+    "$key = $((Get-ItemProperty $key -ErrorAction SilentlyContinue).Value)"
+  }
+  Get-Service AudioSrv, AudioEndpointBuilder | ForEach-Object { "$($_.Name): $($_.Status)" }
   $model = Join-Path $env:RUNNER_TEMP 'for-tests-ggml-tiny.bin'
   $url = 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.8.3/models/for-tests-ggml-tiny.bin'
   Invoke-WebRequest $url -OutFile $model
