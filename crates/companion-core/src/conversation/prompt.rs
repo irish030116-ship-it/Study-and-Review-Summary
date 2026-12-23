@@ -86,7 +86,9 @@ const SCREEN_RULES: &str = "
 
 fn speech_style(character: &CharacterSettings) -> String {
     match character.speech_style {
-        SpeechStyle::Polite => "자연스러운 존댓말(해요체)을 쓴다. 딱딱한 격식체나 번역투는 피한다.".into(),
+        SpeechStyle::Polite => {
+            "문장을 '~요'로 맺는 자연스러운 존댓말(해요체)을 쓴다. 반말을 섞지 않고, 딱딱한 격식체나 번역투도 피한다.".into()
+        }
         SpeechStyle::Casual => "친한 친구처럼 편한 반말을 쓴다. 무례하거나 명령하는 말투는 피한다.".into(),
         SpeechStyle::Custom if !character.custom_speech_style.is_empty() => {
             character.custom_speech_style.clone()

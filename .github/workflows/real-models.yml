@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/real-models.yml
       - crates/companion-core/examples/chat.rs
+      - crates/companion-core/src/conversation/prompt.rs
       - crates/companion-platform/examples/voice.rs
 
 permissions:
