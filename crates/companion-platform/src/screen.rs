@@ -13,9 +13,10 @@ pub fn screen_grabber() -> Box<dyn ScreenGrabber> {
 /// 파랑, 초록, 빨강, 빈 칸 순서로 놓인 점을 빨강, 초록, 파랑으로 바꾼다.
 #[cfg(any(windows, target_os = "linux"))]
 fn bgrx_to_rgb(pixels: &[u8]) -> Vec<u8> {
+    let (pixels, _) = pixels.as_chunks::<4>();
     pixels
-        .chunks_exact(4)
-        .flat_map(|pixel| [pixel[2], pixel[1], pixel[0]])
+        .iter()
+        .flat_map(|[blue, green, red, _]| [*red, *green, *blue])
         .collect()
 }
 

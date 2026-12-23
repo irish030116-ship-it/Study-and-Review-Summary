@@ -146,9 +146,8 @@ impl ScreenView {
 
 impl Screenshot {
     fn is_blank(&self) -> bool {
-        let mut pixels = self.rgb.chunks_exact(3);
-        let first = pixels.next();
-        pixels.all(|pixel| Some(pixel) == first)
+        let (pixels, _) = self.rgb.as_chunks::<3>();
+        pixels.iter().all(|pixel| pixel == &pixels[0])
     }
 }
 

@@ -211,13 +211,8 @@ mod windows {
             .then_some(())?;
         }
         let start = (value as usize).checked_sub(data.as_ptr() as usize)?;
-        let bytes = data.get(start..start + length as usize * unit)?;
-        Some(
-            bytes
-                .chunks_exact(2)
-                .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
-                .collect(),
-        )
+        let (units, _) = data.get(start..start + length as usize * unit)?.as_chunks();
+        Some(units.iter().map(|unit| u16::from_le_bytes(*unit)).collect())
     }
 
     fn idle_time() -> Duration {
