@@ -57,10 +57,11 @@ export class TestApp {
     const [port, nativePort] = [await freePort(), await freePort()];
     const args = ['--port', String(port), '--native-port', String(nativePort)];
     if (process.env.NATIVE_DRIVER) args.push('--native-driver', process.env.NATIVE_DRIVER);
-    const log = openSync(path.join(this.dataDir, 'driver.log'), 'a');
+    const log = path.join(this.dataDir, 'driver.log');
+    const output = openSync(log, 'a');
     this.#driver = spawn(TAURI_DRIVER, args, {
       env: { ...process.env, ...NO_KEYS, COMPANION_DATA_DIR: this.dataDir, ...this.#env },
-      stdio: ['ignore', log, log],
+      stdio: ['ignore', output, output],
       detached: !WINDOWS,
     });
     const url = `http://127.0.0.1:${port}`;
@@ -69,7 +70,15 @@ export class TestApp {
         await fetch(`${url}/status`);
         break;
       } catch (error) {
-        if (attempt > 100) throw error;
+        const { exitCode } = this.#driver;
+        if (exitCode !== null || attempt > 200) {
+          const said = readFileSync(log, 'utf8')
+            .trim()
+            .replaceAll(/\s*\n\s*/g, ' / ');
+          throw new Error(`${TAURI_DRIVER}가 응답하지 않는다(종료 코드 ${exitCode}): ${said}`, {
+            cause: error,
+          });
+        }
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
     }

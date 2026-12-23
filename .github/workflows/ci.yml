@@ -42,6 +42,9 @@ jobs:
           node-version: 22
           cache: npm
       - uses: Swatinem/rust-cache@v2
+        with:
+          # 테스트가 실패해도 다음 실행이 빨라지게 컴파일한 것을 남긴다.
+          cache-on-failure: true
       - run: rustup component add clippy
       - run: npm ci
       - run: .github/scripts/run.sh "준비물 점검" npm run doctor

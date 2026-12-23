@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 # 명령을 실행하고 결과를 GitHub 주석으로 남긴다.
 #
-#   run.sh "이름" 명령...
+#   run.sh [--show] "이름" 명령...
 #
 # 전체 로그를 열지 않아도 무엇이 통과했고 무엇이 왜 실패했는지 볼 수 있게 한다.
+# `--show`를 주면 통과했을 때도 출력을 모두 남긴다.
 set -uo pipefail
 
+show=
+if [ "$1" = --show ]; then
+  show=1
+  shift
+fi
 title=$1
 shift
 log=$(mktemp)
@@ -19,7 +25,11 @@ escape() {
 }
 
 if [ "$status" -eq 0 ]; then
-  summary=$(grep -E '^test result|^ *(Tests|Test Files) |^# (pass|fail|skipped)|Finished|finished' "$log" | tail -n 30 | escape)
+  if [ -n "$show" ]; then
+    summary=$(tail -n 200 "$log" | escape)
+  else
+    summary=$(grep -E '^test result|^ *(Tests|Test Files) |^# (pass|fail|skipped)|Finished|finished' "$log" | tail -n 30 | escape)
+  fi
   echo "::notice title=통과: $title::${summary:-성공}"
 else
   details=$({
