@@ -363,7 +363,7 @@ cargo run --release -p companion-platform --features local-whisper --example voi
 | 실제 앱 E2E, Windows 11 | 위와 같음. Arm PC에서 에뮬레이션으로 돎 | 44개 통과, 실패 없음. 이 Windows에는 트레이 아이콘이 나오지 않아서 그 테스트는 건너뛴다. |
 | 설치 파일 | Windows Server 2025에서 설치하고, 켜고, 지우기 | 4.9MB. 지워도 대화와 기억은 남는다. |
 | 대화 모델 | `gemma4:e4b-it-qat`, `qwen3.5:4b`에 같은 말을 하고 설정 창 그림을 보여 주기 | 둘 다 약속을 기억해서 답하고, 생일은 모른다고 하고, 파일 삭제를 거절하고, 설정 창을 알아봤다. qwen3.5에는 어색한 문장이 섞인다("오늘 저녁은 맛있는 것을 드시고 잘 쉬어야겠어요"). |
-| 음성 인식 | Windows 한국어 음성이 말한 다섯 문장을 Whisper에 들려주기 | 맞은 글자는 base 96%, small 99%, large-v3-turbo 100%. CPU 스레드 두 개로 문장마다 3초, 10초, 48초 |
+| 음성 인식 | Windows 한국어 음성이 말한 다섯 문장을 Whisper에 들려주기 | 맞은 글자는 base 96%, small 99%, large-v3-turbo 100%. CPU 스레드 두 개로 문장마다 2~3초, 5~10초, 28~48초. 가상 PC의 CPU에 따라 두 배 가까이 차이 난다. |
 
 **찾아서 고친 문제**
 
@@ -378,7 +378,7 @@ cargo run --release -p companion-platform --features local-whisper --example voi
 
 진짜 모델로 돌려 보고 찾은 것:
 
-- 설치 파일로 만든 앱은 3초짜리 말을 알아듣는 데 88초가 걸렸다. `cmake` 크레이트가 Visual Studio로 배포용 빌드를 만들 때 최적화 옵션(`/O2`)을 빼기 때문이다. 정확도는 그대로라서 시간을 재지 않았으면 몰랐다. `.cargo/config.toml`에서 옵션을 직접 넘겨서 10초로 줄였고, 다시 빠지면 CI가 실패하게 했다. 이미 빌드해 둔 폴더에는 `cargo clean -p whisper-rs-sys`를 한 번 실행해야 적용된다.
+- 설치 파일로 만든 앱은 3초짜리 말을 알아듣는 데 88초가 걸렸다. `cmake` 크레이트가 Visual Studio로 배포용 빌드를 만들 때 최적화 옵션(`/O2`)을 빼기 때문이다. 정확도는 그대로라서 시간을 재지 않았으면 몰랐다. `.cargo/config.toml`에서 옵션을 직접 넘겨서 5~10초로 줄였고, 다시 빠지면 CI가 실패하게 했다. 이미 빌드해 둔 폴더에는 `cargo clean -p whisper-rs-sys`를 한 번 실행해야 적용된다.
 - qwen3.5의 한국어에 한자와 엉뚱한 낱말이 섞였다("그以外는", "따뜻한 수유"). Ollama의 [기본값](https://ollama.com/library/qwen3.5:4b/blobs/9371364b27a5)이 온도 1에 반복 억제 1.5였기 때문이다. 앱이 맞춘 값을 보내고, 한글로 쓰라는 규칙을 프롬프트에 넣었다.
 - qwen3.5가 존댓말에 반말을 섞을 때가 있었다. "문장을 '~요'로 맺고 반말을 섞지 않는다"고 분명히 적었더니 다음 두 번의 대화에서는 거의 나오지 않았다.
 
