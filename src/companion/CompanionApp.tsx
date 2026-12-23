@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type CSSProperties } from 'react';
 import type { CharacterRenderer } from '../character/renderer';
 import { events } from '../shared/events';
 import type { CharacterRequest } from '../shared/generated/CharacterRequest';
+import type { ErrorPayload } from '../shared/generated/ErrorPayload';
 import type { Insets } from '../shared/generated/Insets';
 import type { SettingsTab } from '../shared/generated/SettingsTab';
 import { commands } from '../shared/ipc';
@@ -44,6 +45,7 @@ export function CompanionApp() {
     if (request === 'quiet') dismiss();
     setInputOpen(request === 'talk');
   });
+  useTauriEvent<ErrorPayload>(events.problem, report);
 
   if (!settings) return null;
   const { scale } = settings.window;

@@ -3,6 +3,7 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use companion_core::error::ErrorPayload;
 use companion_core::geometry::Rect;
 use companion_core::ipc::CharacterRequest;
 use companion_core::placement::{Anchor, Display, HitRegion, Insets, place, window_size};
@@ -10,8 +11,7 @@ use companion_core::settings::WindowSettings;
 use companion_core::sync::lock;
 use companion_platform::{Pointer, PointerState};
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, WebviewWindow, WindowEvent,
 };
 
 use super::click_through::ClickThrough;
@@ -20,6 +20,7 @@ use crate::state::{AppState, Shared};
 
 const INSETS_EVENT: &str = "insets";
 const REQUEST_EVENT: &str = "character-request";
+const PROBLEM_EVENT: &str = "problem";
 /// 사용자가 캐릭터를 세워 둔 자리를 저장하는 이름
 const ANCHOR_KEY: &str = "character_anchor";
 
@@ -81,21 +82,22 @@ impl CharacterState {
 pub fn create(app: &AppHandle, state: &Shared) -> tauri::Result<()> {
     let settings = state.settings.get().window;
     let (width, height) = window_size(settings.scale);
-    let window = WebviewWindowBuilder::new(app, CHARACTER, WebviewUrl::App("index.html".into()))
-        .title("Desk Companion")
-        .inner_size(width, height)
-        .transparent(true)
-        .decorations(false)
-        .shadow(false)
-        .always_on_top(settings.always_on_top)
-        .skip_taskbar(true)
-        // GTK는 크기 조절을 막아 둔 창의 크기를 코드로도 바꾸지 못한다.
-        .resizable(cfg!(target_os = "linux"))
-        .focused(false)
-        // 자리를 잡은 다음에 보여 준다.
-        .visible(false)
-        .browser_accelerator_keys(cfg!(debug_assertions))
-        .build()?;
+    let window = super::build(|| {
+        super::window(app, CHARACTER, "index.html")
+            .title("Desk Companion")
+            .inner_size(width, height)
+            .transparent(true)
+            .decorations(false)
+            .shadow(false)
+            .always_on_top(settings.always_on_top)
+            .skip_taskbar(true)
+            // GTK는 크기 조절을 막아 둔 창의 크기를 코드로도 바꾸지 못한다.
+            .resizable(cfg!(target_os = "linux"))
+            .focused(false)
+            // 자리를 잡은 다음에 보여 준다.
+            .visible(false)
+            .build()
+    })?;
 
     lock(&state.character.0).anchor = saved_anchor(state);
     arrange(&window, state);
@@ -142,6 +144,12 @@ pub fn show(app: &AppHandle) {
 pub fn talk(app: &AppHandle) {
     show(app);
     warn_if_failed(app.emit_to(CHARACTER, REQUEST_EVENT, CharacterRequest::Talk));
+}
+
+/// 메뉴에서 시킨 일을 하지 못한 이유를 말풍선으로 알린다.
+pub fn report(app: &AppHandle, problem: ErrorPayload) {
+    show(app);
+    warn_if_failed(app.emit_to(CHARACTER, PROBLEM_EVENT, problem));
 }
 
 pub fn hide(app: &AppHandle) {

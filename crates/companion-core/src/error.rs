@@ -75,6 +75,7 @@ pub enum ErrorCode {
     StorageUnavailable,
     /// 손상된 저장 파일을 치우고 새로 만들었다.
     StorageRecovered,
+    SettingsWindowFailed,
     Internal,
 }
 
@@ -128,6 +129,7 @@ impl ErrorCode {
             Self::StorageRecovered => {
                 "저장 파일이 손상되어 새로 만들었어요. 이전 파일은 지우지 않고 보관해 두었어요."
             }
+            Self::SettingsWindowFailed => "설정 창을 열지 못했어요.",
             Self::Internal => "앱 안에서 예상하지 못한 문제가 생겼어요.",
         }
     }
@@ -182,7 +184,7 @@ impl ErrorCode {
             Self::ScreenCaptureFailed | Self::ScreenPreviewExpired => "다시 한 번 화면을 가져와 주세요.",
             Self::SecretStoreFailed => "환경 변수로 API 키를 넣는 방법도 있어요.",
             Self::StorageFailed | Self::StorageUnavailable => "디스크 여유 공간과 폴더 권한을 확인해 주세요.",
-            Self::Internal => "같은 문제가 계속되면 앱을 다시 시작해 주세요.",
+            Self::SettingsWindowFailed | Self::Internal => "같은 문제가 계속되면 앱을 다시 시작해 주세요.",
             Self::InvalidInput
             | Self::ToolRejected
             | Self::ToolFailed

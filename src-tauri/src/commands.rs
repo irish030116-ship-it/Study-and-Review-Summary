@@ -72,10 +72,7 @@ pub fn cancel_reply(state: State<'_, Shared>) {
 /// Windows에서는 동기 명령 안에서 창을 만들면 멈추기 때문에 비동기로 둔다.
 #[tauri::command]
 pub async fn open_settings(app: AppHandle, tab: Option<SettingsTab>) -> CommandResult {
-    settings_window::open(&app, tab).map_err(|error| {
-        tracing::error!(%error, "설정 창을 열지 못했습니다");
-        ErrorCode::Internal.into()
-    })
+    Ok(settings_window::open(&app, tab).await?)
 }
 
 /// 키 값은 화면으로 보내지 않고 어디에서 온 키인지만 알려 준다.

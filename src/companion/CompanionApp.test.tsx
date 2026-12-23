@@ -345,6 +345,13 @@ it('메뉴에서 말 걸기를 고르면 입력칸을 열고, 숨기면 하던 �
   expect(screen.queryByRole('region', { name: '말풍선' })).not.toBeInTheDocument();
 });
 
+it('메뉴에서 시킨 일을 하지 못하면 이유를 말풍선으로 알린다', async () => {
+  start();
+  await character();
+  await act(() => emit('problem', unreachable));
+  expect(screen.getByRole('region', { name: '말풍선' })).toHaveTextContent(unreachable.message);
+});
+
 it('조금 흔들려도 누른 것으로 보고, 끌면 창을 옮긴다', async () => {
   start();
   const target = await character();

@@ -8,6 +8,8 @@ export const events = {
   insets: 'insets',
   /** 메뉴에서 캐릭터에게 시키는 일. 내용은 `CharacterRequest` */
   characterRequest: 'character-request',
+  /** 메뉴에서 시킨 일을 하지 못한 이유. 내용은 `ErrorPayload` */
+  problem: 'problem',
   /** 열려 있는 설정 창에 탭을 바꾸라고 알림. 내용은 `SettingsTab` */
   settingsTab: 'settings-tab',
   /** 대화하면서 기억이 늘거나 바뀜 */

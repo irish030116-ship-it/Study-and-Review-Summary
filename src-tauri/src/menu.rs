@@ -85,8 +85,8 @@ pub fn on_event(app: &AppHandle, event: &MenuEvent) {
         SETTINGS => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(error) = settings_window::open(&app, None) {
-                    tracing::error!(%error, "설정 창을 열지 못했습니다");
+                if let Err(error) = settings_window::open(&app, None).await {
+                    character::report(&app, error.into());
                 }
             });
         }
@@ -111,5 +111,6 @@ fn toggle(app: &AppHandle, patch: impl Fn(&Settings) -> Value) {
     let patch = patch(&state.settings.get());
     if let Err(error) = crate::settings::change(app, &state, &patch) {
         tracing::warn!(%error, "메뉴에서 설정을 바꾸지 못했습니다");
+        character::report(app, error.into());
     }
 }

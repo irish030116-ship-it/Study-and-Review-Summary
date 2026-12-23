@@ -20,6 +20,16 @@ after(async () => {
 const page = () => app.session.run(() => document.querySelector('main').innerText);
 const shows = (text) => app.session.waitFor(`"${text}"`, async () => (await page()).includes(text));
 
+test('설정을 연달아 눌러도 창은 하나만 뜬다', async () => {
+  await app.session.run(() => {
+    const open = () => window.__TAURI_INTERNALS__.invoke('open_settings', { tab: null });
+    return Promise.all([open(), open(), open()]).then(() => null);
+  });
+  assert.equal((await app.session.windows()).length, 2);
+  await app.session.switchToWindow('settings.html');
+  await shows('캐릭터');
+});
+
 test('정보 탭에서 저장하는 곳과 밖으로 나가는 정보를 알려 준다', async () => {
   await app.settings('about');
   await shows(app.dataDir);
