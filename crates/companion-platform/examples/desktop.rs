@@ -43,15 +43,18 @@ mod desktop {
         MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_DOWN,
         VK_ESCAPE, VK_HOME, VK_RETURN,
     };
-    use windows::Win32::UI::Shell::{NOTIFYICONIDENTIFIER, Shell_NotifyIconGetRect};
+    use windows::Win32::UI::Shell::{
+        NIF_ICON, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, NOTIFYICONIDENTIFIER, Shell_NotifyIconGetRect,
+        Shell_NotifyIconW,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, FindWindowExW, FindWindowW, GA_ROOT,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows, FindWindowW, GA_ROOT,
         GWL_EXSTYLE, GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW,
         GetSystemMetrics, GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
-        HWND_TOPMOST, IsWindowVisible, MSG, PostMessageW, RegisterClassW, SM_CXSCREEN, SM_CYSCREEN,
-        SPI_SETLOGICALDPIOVERRIDE, SPIF_UPDATEINIFILE, SW_HIDE, SWP_NOACTIVATE, SWP_NOSIZE, SetCursorPos,
-        SetWindowPos, ShowWindowAsync, SystemParametersInfoW, WINDOW_EX_STYLE, WM_CLOSE, WNDCLASSW,
-        WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE, WindowFromPoint,
+        HWND_TOPMOST, IDI_APPLICATION, IsWindowVisible, LoadIconW, MSG, PostMessageW, RegisterClassW,
+        SM_CXSCREEN, SM_CYSCREEN, SPI_SETLOGICALDPIOVERRIDE, SPIF_UPDATEINIFILE, SW_HIDE, SWP_NOACTIVATE,
+        SWP_NOSIZE, SetCursorPos, SetWindowPos, ShowWindowAsync, SystemParametersInfoW, WINDOW_EX_STYLE,
+        WINDOW_STYLE, WM_CLOSE, WNDCLASSW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE, WindowFromPoint,
     };
     use windows::core::{BOOL, HSTRING, PWSTR, w};
 
@@ -78,7 +81,7 @@ mod desktop {
             ("resolution", [width, height]) => resolution(width.parse()?, height.parse()?),
             ("rescale", [steps]) => rescale(steps.parse()?),
             ("window", _) => Ok(window(rest)),
-            ("has-tray", _) => Ok(has_tray().to_string()),
+            ("has-tray", _) => has_tray(),
             ("tray", _) => Ok(tray()),
             ("raise", [process]) => raise(process.parse()?),
             ("describe", _) => describe(),
@@ -172,14 +175,45 @@ mod desktop {
         }
     }
 
-    /// 작업 표시줄에 알림 영역이 있는지. 처음 켰을 때의 설정을 마치지 않은 Windows에서는 작업 표시줄이 비어 있다.
-    fn has_tray() -> bool {
-        // SAFETY: 창을 찾기만 한다.
-        let area = unsafe {
-            FindWindowW(w!("Shell_TrayWnd"), None)
-                .and_then(|taskbar| FindWindowExW(Some(taskbar), None, w!("TrayNotifyWnd"), None))
-        };
-        area.is_ok()
+    /// 트레이 아이콘이 나오는 Windows인지. 시험 삼아 아이콘을 하나 넣고 자리가 생기는지 본다.
+    ///
+    /// 처음 켰을 때의 설정을 마치지 않은 Windows에서는 작업 표시줄이 비어 있어서 어떤 아이콘도 나오지 않는다.
+    fn has_tray() -> Answer {
+        // SAFETY: 보이지 않는 창에 아이콘을 붙였다가 둘 다 지운다. 구조체는 호출이 끝날 때까지 살아 있다.
+        unsafe {
+            let window = CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("STATIC"),
+                None,
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                None,
+                None,
+                None,
+                None::<*const c_void>,
+            )?;
+            let icon = NOTIFYICONDATAW {
+                cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+                hWnd: window,
+                uID: 1,
+                uFlags: NIF_ICON,
+                hIcon: LoadIconW(None, IDI_APPLICATION)?,
+                ..Default::default()
+            };
+            let mut found = Shell_NotifyIconW(NIM_ADD, &raw const icon).as_bool();
+            if found {
+                found = (0..20).any(|_| {
+                    std::thread::sleep(Duration::from_millis(100));
+                    icon_area(window, 1).is_some()
+                });
+                let _ = Shell_NotifyIconW(NIM_DELETE, &raw const icon);
+            }
+            DestroyWindow(window)?;
+            Ok(found.to_string())
+        }
     }
 
     /// 앱의 트레이 아이콘 가운데. 숨은 아이콘이면 펼치는 단추의 자리다. 아이콘이 없으면 빈 줄이다.
@@ -189,17 +223,19 @@ mod desktop {
             return String::new();
         };
         // `tray-icon`은 아이콘마다 이 종류의 안 보이는 창을 만든다. 번호는 1부터 매기지만 건너뛰는 것도 있다.
-        let area = (1..10).find_map(|id| {
-            let icon = NOTIFYICONIDENTIFIER {
-                cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
-                hWnd: window,
-                uID: id,
-                ..Default::default()
-            };
-            // SAFETY: `icon`은 호출이 끝날 때까지 살아 있고, 크기를 함께 적었다.
-            unsafe { Shell_NotifyIconGetRect(&raw const icon) }.ok()
-        });
+        let area = (1..10).find_map(|id| icon_area(window, id));
         area.map(center).unwrap_or_default()
+    }
+
+    fn icon_area(window: HWND, id: u32) -> Option<RECT> {
+        let icon = NOTIFYICONIDENTIFIER {
+            cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
+            hWnd: window,
+            uID: id,
+            ..Default::default()
+        };
+        // SAFETY: `icon`은 호출이 끝날 때까지 살아 있고, 크기를 함께 적었다.
+        unsafe { Shell_NotifyIconGetRect(&raw const icon) }.ok()
     }
 
     fn center(area: RECT) -> String {

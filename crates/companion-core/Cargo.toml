@@ -27,6 +27,7 @@ url = "2"
 sha1 = "0.11"
 
 [dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
 tempfile = "3"
 wiremock = "0.6"
 
