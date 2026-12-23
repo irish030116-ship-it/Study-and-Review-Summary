@@ -3,18 +3,21 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { TestApp } from './app.mjs';
-import { Desktop, cannotUseDesktop } from './desktop.mjs';
+import { cannotUseDesktop, startDesktop } from './desktop/index.mjs';
 
-const skip = cannotUseDesktop();
+const WINDOWS = process.platform === 'win32';
 
 /** `scale`은 화면 배율이다. Windows에서 200%로 맞춘 화면이 2다. */
-export function testPointer({ scale }) {
+export function testPointer({ scale: wanted }) {
+  const skip = cannotUseDesktop({ scale: wanted });
   let app;
   let desktop;
+  let scale;
 
   before(async () => {
     if (skip) return;
-    desktop = await Desktop.start({ scale });
+    desktop = await startDesktop({ scale: wanted });
+    scale = desktop.scale;
     app = await TestApp.launch(desktop.env);
   });
   after(async () => {
@@ -22,7 +25,7 @@ export function testPointer({ scale }) {
     desktop?.close();
   });
 
-  const characterWindow = () => desktop.window('^Desk Companion$');
+  const characterWindow = () => desktop.window('Desk Companion');
   const feet = ({ x, y, width, height }) => ({ x: x + width / 2, y: y + height });
 
   function assertNear(actual, expected, tolerance = 8 * scale) {
@@ -61,9 +64,10 @@ export function testPointer({ scale }) {
   test('끌어서 옮긴 자리를 다시 켜도 기억한다', { skip }, async () => {
     const start = await settled();
     const from = await cheek();
-    await desktop.drag(from, { x: from.x - 500, y: from.y - 200 });
+    const [left, up] = [desktop.size.width * 0.35, desktop.size.height * 0.2];
+    await desktop.drag(from, { x: from.x - left, y: from.y - up });
     const moved = await settled();
-    assertNear(moved, { x: start.x - 500, y: start.y - 200 });
+    assertNear(moved, { x: start.x - left, y: start.y - up });
 
     await app.restart();
     // GTK는 배율이 2면 짝수 자리에만 창을 놓는다.
@@ -76,14 +80,30 @@ export function testPointer({ scale }) {
     await settled();
     await desktop.click(await cheek());
     await app.session.waitForElement('.input-bar');
-    await desktop.xdotool('key', 'Escape');
+    await desktop.press('Escape');
     await app.session.waitFor('입력칸 닫기', isInputClosed);
+  });
+
+  test('캐릭터 옆으로 뒤에 있는 창이 그대로 비친다', { skip: skip || !WINDOWS }, async () => {
+    const area = await settled();
+    const [clear, face] = [
+      { x: 15 * scale, y: 200 * scale },
+      { x: area.width / 2, y: area.height * 0.7 },
+    ];
+    const before = await desktop.screenshot(area);
+    const behind = await desktop.openWindow(area);
+    await sleep(500);
+    const now = await desktop.screenshot(area);
+    assert.deepEqual(now(clear), behind.color);
+    // 숨을 쉬느라 조금씩 움직여서 색이 아주 똑같지는 않다.
+    const shift = now(face).map((value, index) => Math.abs(value - before(face)[index]));
+    assert.ok(Math.max(...shift) < 16, JSON.stringify([before(face), now(face)]));
   });
 
   test('투명한 곳을 누르면 뒤에 있는 창이 눌리고, 끄면 막는다', { skip }, async () => {
     const character = await settled();
     const behind = await desktop.openWindow(character);
-    const clear = { x: character.x + 15, y: character.y + 200 };
+    const clear = { x: character.x + 15 * scale, y: character.y + 200 * scale };
 
     assert.equal(await desktop.clickedWindow(clear), behind.id);
     assert.equal(await desktop.clickedWindow(await cheek()), character.id);
@@ -98,8 +118,7 @@ export function testPointer({ scale }) {
 
   test('Ctrl을 누르고 휠을 굴리면 발밑은 그대로 두고 커진다', { skip }, async () => {
     const before = await settled();
-    await desktop.move(await cheek());
-    await desktop.xdotool('keydown', 'ctrl', 'click', '4', 'click', '4', 'keyup', 'ctrl');
+    await desktop.zoomIn(await cheek(), 2);
     await app.session.waitFor('커지기', async () => (await characterWindow()).height > before.height);
     const after = await settled();
     assert.ok(after.width > before.width);
@@ -131,7 +150,7 @@ export function testPointer({ scale }) {
     await app.session.waitFor('입력칸 닫기', isInputClosed);
   });
 
-  test('모니터를 빼면 남은 화면으로 옮겨 오고, 다시 꽂으면 돌아간다', { skip }, async () => {
+  test('모니터를 빼면 남은 화면으로 옮겨 오고, 다시 꽂으면 돌아간다', { skip: skip || WINDOWS }, async () => {
     await desktop.plugMonitor('left');
     await desktop.plugMonitor('right');
     const half = desktop.size.width / 2;
@@ -148,16 +167,13 @@ export function testPointer({ scale }) {
 
   test('오른쪽 클릭 메뉴로 항상 위를 끄고, 숨기고, 끝낸다', { skip }, async () => {
     const pick = async (order) => {
-      await desktop.click(await cheek(), 3);
+      await desktop.click(await cheek(), 'right');
       await sleep(400);
-      await desktop.xdotool('key', 'Home', ...Array(order - 1).fill('Down'), 'Return');
+      await desktop.press('Home', ...Array(order - 1).fill('Down'), 'Return');
     };
-    assert.ok(await desktop.isAlwaysOnTop(await characterWindow()));
+    assert.ok((await characterWindow()).onTop);
     await pick(3);
-    await app.session.waitFor(
-      '항상 위 끄기',
-      async () => !(await desktop.isAlwaysOnTop(await characterWindow())),
-    );
+    await app.session.waitFor('항상 위 끄기', async () => !(await characterWindow()).onTop);
 
     await pick(6);
     await app.session.waitFor('종료', async () => (await characterWindow()) === null);

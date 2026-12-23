@@ -1,0 +1,80 @@
+/** 지금 로그인한 바탕 화면. 테스트가 끝날 때까지 마우스와 키보드를 건드리지 않아야 한다. */
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+import { Desktop } from './common.mjs';
+
+/** `crates/companion-platform/examples/desktop.rs`. `cargo test`를 돌리면 함께 만들어진다. */
+const TOOL =
+  process.env.E2E_DESKTOP_TOOL ??
+  path.resolve(import.meta.dirname, '../../target/debug/examples/desktop.exe');
+
+export function cannotUse({ scale }) {
+  if (scale !== 1) return 'Windows에서는 지금 쓰는 배율로 한 번만 돌린다';
+  return !existsSync(TOOL) && 'cargo build -p companion-platform --example desktop을 먼저 실행해야 한다';
+}
+
+export class WindowsDesktop extends Desktop {
+  #tool;
+  #answers;
+
+  static async start() {
+    const desktop = new WindowsDesktop();
+    desktop.#tool = spawn(TOOL, { stdio: ['pipe', 'pipe', 'inherit'] });
+    desktop.#answers = createInterface({ input: desktop.#tool.stdout })[Symbol.asyncIterator]();
+    const [width, height, scale] = (await desktop.#ask('screen')).split(' ').map(Number);
+    desktop.size = { width, height };
+    desktop.scale = scale;
+    return desktop;
+  }
+
+  close() {
+    this.#tool.kill();
+  }
+
+  async #ask(...command) {
+    this.#tool.stdin.write(`${command.join(' ')}\n`);
+    const { value, done } = await this.#answers.next();
+    if (done) throw new Error(`바탕 화면 도구가 멈췄다: ${command.join(' ')}`);
+    return value;
+  }
+
+  point = (x, y) => this.#ask('point', x, y);
+  button = (name, action) => this.#ask('button', name, action);
+  wheel = (clicks) => this.#ask('wheel', clicks);
+  key = (name, action) => this.#ask('key', name, action);
+  frontWindow = () => this.#ask('front');
+
+  async window(title) {
+    const found = await this.#ask('window', title);
+    if (!found) return null;
+    const [id, x, y, width, height, onTop] = found.split(' ');
+    return {
+      id,
+      x: Number(x),
+      y: Number(y),
+      width: Number(width),
+      height: Number(height),
+      onTop: onTop === 'true',
+    };
+  }
+
+  async openWindow({ x, y, width, height }) {
+    await this.#ask('open', x, y, width, height);
+    return { ...(await this.window('behind')), color: [20, 160, 80] };
+  }
+
+  /** 화면에 보이는 그대로 가져온다. 돌려주는 함수에 자리를 주면 그 점의 빨강, 초록, 파랑을 알려 준다. */
+  async screenshot({ x, y, width, height }) {
+    const file = path.join(tmpdir(), `desk-companion-${process.pid}.ppm`);
+    await this.#ask('save', x, y, width, height, file);
+    const pixels = readFileSync(file).subarray(-width * height * 3);
+    rmSync(file);
+    return (point) => {
+      const start = (Math.round(point.y) * width + Math.round(point.x)) * 3;
+      return [...pixels.subarray(start, start + 3)];
+    };
+  }
+}

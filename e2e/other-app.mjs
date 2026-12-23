@@ -2,7 +2,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { promisify } from 'node:util';
-import { Desktop, cannotUseDesktop } from './desktop.mjs';
+import { cannotUseDesktop, startDesktop } from './desktop/index.mjs';
 
 const run = promisify(execFile);
 const WINDOWS = process.platform === 'win32';
@@ -37,15 +37,12 @@ async function openOnWindows() {
 
 /** 함께 도는 다른 테스트의 창이 앞으로 나오지 않게 화면을 따로 쓴다. */
 async function openOnDesktop() {
-  const desktop = await Desktop.start();
-  const { id } = await desktop.openWindow({ x: 0, y: 0, width: 200, height: 100 });
+  const desktop = await startDesktop();
+  const other = await desktop.openWindow({ x: 0, y: 0, width: 200, height: 100 });
   return {
     env: desktop.env,
     name: /xmessage/i,
-    focus: async () => {
-      await desktop.xdotool('windowactivate', '--sync', id);
-      await desktop.xdotool('mousemove_relative', 1, 0);
-    },
+    focus: () => desktop.use(other),
     close: () => desktop.close(),
   };
 }
