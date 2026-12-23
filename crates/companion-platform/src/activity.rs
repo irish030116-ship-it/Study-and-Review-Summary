@@ -21,7 +21,10 @@ mod windows {
     use companion_core::activity::{ActivitySample, ActivitySensor, App, Foreground};
     use companion_core::error::Result;
     use companion_core::sync::lock;
-    use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
+    use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    };
     use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::System::Threading::{
@@ -33,7 +36,8 @@ mod windows {
         SHQueryUserNotificationState,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumChildWindows, GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId,
+        EnumChildWindows, GWL_STYLE, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect,
+        GetWindowThreadProcessId, IsZoomed, WS_CAPTION,
     };
     use windows::core::{BOOL, HSTRING, PWSTR};
 
@@ -61,18 +65,20 @@ mod windows {
 
     impl ActivitySensor for WindowsActivity {
         fn sample(&self) -> Result<ActivitySample> {
+            // SAFETY: 인자가 없다. 앞에 있는 창이 없으면 빈 핸들을 돌려준다.
+            let window = unsafe { GetForegroundWindow() };
+            let foreground = self.app_of(window);
+            let in_full_screen = matches!(foreground, Foreground::App(_)) && fills_monitor(window);
             Ok(ActivitySample {
-                foreground: self.foreground(),
+                foreground,
                 idle: idle_time(),
-                do_not_disturb: is_presenting_or_playing(),
+                do_not_disturb: in_full_screen || is_presenting_or_playing(),
             })
         }
     }
 
     impl WindowsActivity {
-        fn foreground(&self) -> Foreground {
-            // SAFETY: 인자가 없다. 앞에 있는 창이 없으면 빈 핸들을 돌려준다.
-            let window = unsafe { GetForegroundWindow() };
+        fn app_of(&self, window: HWND) -> Foreground {
             if window.is_invalid() {
                 return Foreground::Nothing;
             }
@@ -231,6 +237,36 @@ mod windows {
         Duration::from_millis(now.wrapping_sub(info.dwTime).into())
     }
 
+    /// 창이 작업 표시줄까지 모니터를 모두 덮는지.
+    ///
+    /// 화면을 가득 채운 창이 앞에 있어도 Windows의 알림 상태에는 나오지 않을 때가 있어서 크기로도 확인한다.
+    fn fills_monitor(window: HWND) -> bool {
+        let mut area = RECT::default();
+        let mut monitor = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: 값을 읽기만 한다. 그사이 창이 닫혔으면 실패한다.
+        unsafe {
+            // 작업 표시줄을 자동으로 숨기면 최대화한 창도 모니터를 다 덮는다. 제목 표시줄이 있으면 전체 화면이 아니다.
+            let has_title = GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0;
+            if has_title && IsZoomed(window).as_bool() {
+                return false;
+            }
+            let nearest = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+            GetWindowRect(window, &raw mut area).is_ok()
+                && GetMonitorInfoW(nearest, &raw mut monitor).as_bool()
+                && covers(area, monitor.rcMonitor)
+        }
+    }
+
+    fn covers(window: RECT, monitor: RECT) -> bool {
+        window.left <= monitor.left
+            && window.top <= monitor.top
+            && window.right >= monitor.right
+            && window.bottom >= monitor.bottom
+    }
+
     /// Windows가 알림을 띄우지 않는 때. 전체 화면 앱, 게임, 발표, 화면 잠금이 해당한다.
     fn is_presenting_or_playing() -> bool {
         // SAFETY: 인자가 없다.
@@ -262,6 +298,23 @@ mod windows {
             let expected = std::env::current_exe().unwrap();
             assert_eq!(file_name(&path), file_name(&expected.to_string_lossy()));
             assert_eq!(executable_of(u32::MAX), None);
+        }
+
+        #[test]
+        fn a_full_screen_window_covers_the_taskbar_too() {
+            let area = |left, top, right, bottom| RECT {
+                left,
+                top,
+                right,
+                bottom,
+            };
+            let monitor = area(-1920, 0, 0, 1080);
+            assert!(covers(monitor, monitor));
+            assert!(covers(area(-1928, -8, 8, 1088), monitor));
+            // 최대화한 창은 테두리만큼 밖으로 나가지만 작업 표시줄은 덮지 않는다.
+            assert!(!covers(area(-1928, -8, 8, 1040), monitor));
+            // 옆 모니터를 채운 창
+            assert!(!covers(area(0, 0, 1920, 1080), monitor));
         }
 
         #[test]
