@@ -210,6 +210,8 @@ export function testPointer({ scale: wanted }) {
       await desktop.drag(from, { x: from.x - 100, y: from.y - 50 });
       assertNear(await settled(), { x: grown.x - 100, y: grown.y - 50 });
       await desktop.drag(await cheek(), from);
+      // 배율을 바꾸면 Windows가 포인터를 화면 가운데로 옮긴다. 그 전에 놓은 것으로 끝나 있어야 한다.
+      await settled();
     } finally {
       await useScale(0);
     }
@@ -232,20 +234,40 @@ export function testPointer({ scale: wanted }) {
     assertNear(await settled(), right, 1);
   });
 
-  test('오른쪽 클릭 메뉴로 항상 위를 끄고, 숨기고, 끝낸다', { skip }, async () => {
-    const pick = async (order) => {
-      await desktop.click(await cheek(), 'right');
-      await sleep(400);
-      // GTK는 포인터 아래의 항목을 미리 고를 때가 있어서 맨 위로 보낸다. Windows 메뉴에는 Home이 없다.
-      const down = Array(order).fill('Down');
-      await desktop.press(...(WINDOWS ? down : ['Home', ...down.slice(1)]), 'Return');
-    };
+  /** 캐릭터의 메뉴에서 위에서 몇 번째 항목을 키보드로 고른다. */
+  async function pick(order) {
+    await desktop.click(await cheek(), 'right');
+    await sleep(400);
+    // GTK는 포인터 아래의 항목을 미리 고를 때가 있어서 맨 위로 보낸다. Windows 메뉴에는 Home이 없다.
+    const down = Array(order).fill('Down');
+    await desktop.press(...(WINDOWS ? down : ['Home', ...down.slice(1)]), 'Return');
+  }
+
+  test('숨긴 캐릭터를 트레이 아이콘으로 다시 부른다', { skip: skip || !WINDOWS }, async () => {
+    const before = await settled();
+    await pick(5);
+    await app.session.waitFor('숨기기', async () => (await characterWindow()) === null);
+    await desktop.clickTray();
+    await app.session.waitFor('다시 나오기', async () => (await characterWindow()) !== null);
+    assertNear(await settled(), before);
+    await app.session.waitForElement('.input-bar');
+    await desktop.press('Escape');
+    await app.session.waitFor('입력칸 닫기', isInputClosed);
+  });
+
+  test('오른쪽 클릭 메뉴로 항상 위를 끄고 끝낸다', { skip }, async () => {
     assert.ok((await characterWindow()).onTop);
     await pick(3);
     await app.session.waitFor('항상 위 끄기', async () => !(await characterWindow()).onTop);
 
     await pick(6);
-    await app.session.waitFor('종료', async () => (await characterWindow()) === null);
-    await assert.rejects(app.session.url());
+    await app.session.waitFor('창 닫기', async () => (await characterWindow()) === null);
+    // 숨기기만 한 것이 아니라면 앱과 이어진 연결도 끊어진다.
+    await app.session.waitFor('종료', () =>
+      app.session.url().then(
+        () => false,
+        () => true,
+      ),
+    );
   });
 }

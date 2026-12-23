@@ -43,13 +43,15 @@ mod desktop {
         MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_DOWN,
         VK_ESCAPE, VK_HOME, VK_RETURN,
     };
+    use windows::Win32::UI::Shell::{NOTIFYICONIDENTIFIER, Shell_NotifyIconGetRect};
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, FindWindowW, GA_ROOT, GWL_EXSTYLE,
         GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW, GetSystemMetrics,
-        GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MSG,
-        PostMessageW, RegisterClassW, SM_CXSCREEN, SM_CYSCREEN, SPI_SETLOGICALDPIOVERRIDE,
-        SPIF_UPDATEINIFILE, SW_HIDE, SetCursorPos, ShowWindowAsync, SystemParametersInfoW, WINDOW_EX_STYLE,
-        WM_CLOSE, WNDCLASSW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE, WindowFromPoint,
+        GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, HWND_BOTTOM,
+        IsWindowVisible, MSG, PostMessageW, RegisterClassW, SM_CXSCREEN, SM_CYSCREEN,
+        SPI_SETLOGICALDPIOVERRIDE, SPIF_UPDATEINIFILE, SW_HIDE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
+        SWP_NOMOVE, SWP_NOSIZE, SetCursorPos, SetWindowPos, ShowWindowAsync, SystemParametersInfoW,
+        WINDOW_EX_STYLE, WM_CLOSE, WNDCLASSW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE, WindowFromPoint,
     };
     use windows::core::{BOOL, HSTRING, PWSTR, w};
 
@@ -76,6 +78,7 @@ mod desktop {
             ("resolution", [width, height]) => resolution(width.parse()?, height.parse()?),
             ("rescale", [steps]) => rescale(steps.parse()?),
             ("window", _) => Ok(window(rest)),
+            ("tray", _) => Ok(tray()),
             ("describe", _) => describe(),
             ("clear", _) => clear(),
             // SAFETY: 값을 읽기만 한다.
@@ -166,6 +169,30 @@ mod desktop {
         }
     }
 
+    /// 앱의 트레이 아이콘 가운데. 없으면 빈 줄이다. 숨은 아이콘이면 펼치는 단추의 자리가 온다.
+    fn tray() -> String {
+        // Tauri의 `tray-icon`은 아이콘마다 이 종류의 안 보이는 창을 만들고, 번호를 1부터 매긴다.
+        // SAFETY: 값을 읽기만 한다.
+        let area = unsafe {
+            FindWindowW(w!("tray_icon_app"), None).and_then(|window| {
+                Shell_NotifyIconGetRect(&NOTIFYICONIDENTIFIER {
+                    cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
+                    hWnd: window,
+                    uID: 1,
+                    ..Default::default()
+                })
+            })
+        };
+        area.map(|area| {
+            format!(
+                "{} {}",
+                i32::midpoint(area.left, area.right),
+                i32::midpoint(area.top, area.bottom)
+            )
+        })
+        .unwrap_or_default()
+    }
+
     fn is_on_top(window: HWND) -> bool {
         // SAFETY: 값을 읽기만 한다.
         let style = unsafe { GetWindowLongW(window, GWL_EXSTYLE) };
@@ -200,35 +227,43 @@ mod desktop {
     ///
     /// CI의 Windows 11에는 처음 켰을 때의 설정 화면이 이렇게 떠 있어서 클릭이 모두 그리로 간다.
     fn clear() -> Answer {
-        let covering = || -> Result<Vec<HWND>, Box<dyn Error>> {
+        // Windows 앱(UWP)의 창은 `EnumWindows`로 찾을 수 없어서, 화면 가운데에 무엇이 있는지 본다.
+        let covering = || {
             // SAFETY: 값을 읽기만 한다.
-            let (width, height) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-            let covers = |window: &HWND| {
-                let area = area_of(*window);
-                is_on_top(*window)
-                    && area.left <= 0
-                    && area.top <= 0
-                    && area.right >= width
-                    && area.bottom >= height
+            let (width, height, window) = unsafe {
+                let (width, height) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+                let (x, y) = (width / 2, height / 2);
+                (
+                    width,
+                    height,
+                    GetAncestor(WindowFromPoint(POINT { x, y }), GA_ROOT),
+                )
             };
-            Ok(visible()?.into_iter().filter(covers).collect())
+            let area = area_of(window);
+            let covers = area.left <= 0 && area.top <= 0 && area.right >= width && area.bottom >= height;
+            (covers && is_on_top(window)).then_some(window)
         };
-        let mut done = Vec::new();
-        for window in covering()? {
-            done.push(format!("닫으라고 함: {}", about(window)));
-            // SAFETY: 닫기 단추를 누른 것과 같은 메시지다.
-            unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0))? };
-        }
-        for _ in 0..30 {
-            if covering()?.is_empty() {
-                return Ok(json!(done).to_string());
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        for window in covering()? {
-            done.push(format!("숨김: {}", about(window)));
-            // SAFETY: 창을 보이지 않게만 한다. 이미 닫혔으면 아무 일도 없다.
+        let hide = |window| {
+            // SAFETY: 창을 보이지 않게만 한다. 그사이 닫혔으면 아무 일도 없다.
             let _ = unsafe { ShowWindowAsync(window, SW_HIDE) };
+        };
+        let lower = |window| {
+            let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
+            // SAFETY: 창의 순서만 바꾼다. 그사이 닫혔으면 아무 일도 없다.
+            let _ = unsafe { SetWindowPos(window, Some(HWND_BOTTOM), 0, 0, 0, 0, flags) };
+        };
+        let close = |window| {
+            // SAFETY: 닫기 단추를 누른 것과 같은 메시지다.
+            let _ = unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+        };
+        let ways: [(&str, &dyn Fn(HWND)); 3] =
+            [("숨김", &hide), ("맨 뒤로 보냄", &lower), ("닫으라고 함", &close)];
+        let mut done = Vec::new();
+        for (name, act) in ways {
+            let Some(window) = covering() else { break };
+            done.push(format!("{name}: {}", about(window)));
+            act(window);
+            std::thread::sleep(Duration::from_secs(1));
         }
         Ok(json!(done).to_string())
     }

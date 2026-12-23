@@ -4,6 +4,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { Desktop } from './common.mjs';
 
 /** `crates/companion-platform/examples/desktop.rs`. `cargo test`를 돌리면 함께 만들어진다. */
@@ -56,6 +57,16 @@ export class WindowsDesktop extends Desktop {
   key = (name, action) => this.#ask('key', name, action);
   frontWindow = () => this.#ask('front');
   describe = async () => JSON.parse(await this.#ask('describe'));
+
+  /** 앱의 트레이 아이콘을 누른다. 숨은 아이콘이면 먼저 펼치는 단추를 누르고, 펼쳐진 자리를 다시 누른다. */
+  async clickTray() {
+    const where = async () => (await this.#ask('tray')).split(' ').map(Number);
+    const [x, y] = await where();
+    await this.click({ x, y });
+    await sleep(700);
+    const [nextX, nextY] = await where();
+    if (nextX !== x || nextY !== y) await this.click({ x: nextX, y: nextY });
+  }
 
   async window(title) {
     const found = await this.#ask('window', title);
