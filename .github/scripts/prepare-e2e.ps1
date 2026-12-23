@@ -1,0 +1,32 @@
+# 실제 앱 테스트를 돌릴 컴퓨터를 살펴보고, 앱이 쓰는 WebView2에 맞는 Edge WebDriver를 준비한다.
+#
+# CI 이미지에 들어 있는 드라이버는 Edge 브라우저에 맞춘 것이다. WebView2의 주 버전이 다르면 테스트를
+# 시작하지 못하므로, 그때는 Microsoft가 배포하는 같은 버전의 드라이버를 내려받는다.
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+$os = Get-CimInstance Win32_OperatingSystem
+"$($os.Caption) $($os.Version), $env:PROCESSOR_ARCHITECTURE"
+
+# WebView2의 버전이 적힌 곳: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
+$client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+$webview = 'HKLM:\SOFTWARE\WOW6432Node', 'HKLM:\SOFTWARE', 'HKCU:\Software' |
+  ForEach-Object { (Get-ItemProperty "$_\$client" -ErrorAction SilentlyContinue).pv } |
+  Where-Object { $_ } |
+  Select-Object -First 1
+if (-not $webview) { throw 'WebView2가 설치되어 있지 않다.' }
+
+$driver = Join-Path $env:EdgeWebDriver 'msedgedriver.exe'
+$version = (Get-Item $driver).VersionInfo.ProductVersion
+"WebView2 $webview, 이미지의 드라이버 $version"
+
+if (([version]$version).Major -ne ([version]$webview).Major) {
+  $kind = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'win64' }
+  $folder = Join-Path $env:RUNNER_TEMP 'edge-driver'
+  $url = "https://msedgedriver.microsoft.com/$webview/edgedriver_$kind.zip"
+  Invoke-WebRequest $url -OutFile "$folder.zip"
+  Expand-Archive "$folder.zip" $folder -Force
+  $driver = Join-Path $folder 'msedgedriver.exe'
+  "내려받은 드라이버를 쓴다: $url"
+}
+"NATIVE_DRIVER=$driver" >> $env:GITHUB_ENV

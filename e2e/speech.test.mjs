@@ -15,12 +15,14 @@ after(async () => {
   await server?.close();
 });
 
-test('기본 음성으로 읽어 주거나, 한국어 음성이 없으면 이유를 알리고 글로 답한다', async () => {
+test('기본 음성으로 읽어 주거나, 한국어 음성이 없으면 이유를 알리고 글로 답한다', async (t) => {
   await app.say('안녕하세요');
   await app.reply('이렇게 이야기 나누니까 좋네요');
   const { frames } = await app.watchMouth();
   const bubble = await app.bubble();
-  assert.ok(frames.length > 1 || bubble.includes('한국어 음성'), `${frames} / ${bubble}`);
+  const spoke = frames.length > 1;
+  assert.ok(spoke || bubble.includes('한국어 음성'), `${frames} / ${bubble}`);
+  t.diagnostic(`참고: ${spoke ? '소리 내어 읽었다' : '한국어 음성이 없어서 글로만 답했다'}`);
 });
 
 test('소리를 재생하는 동안 입이 움직이고 끝나면 다문다', async () => {

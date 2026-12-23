@@ -28,7 +28,7 @@ if [ "$status" -eq 0 ]; then
   if [ -n "$show" ]; then
     summary=$(tail -n 200 "$log" | escape)
   else
-    summary=$(grep -E '^test result|^ *(Tests|Test Files) |^# (pass|fail|skipped)|Finished|finished' "$log" | tail -n 30 | escape)
+    summary=$(grep -E '^test result|^ *(Tests|Test Files) |^ok |^ *# (pass|fail|skipped|참고)|Finished|finished' "$log" | tail -n 100 | escape)
   fi
   echo "::notice title=통과: $title::${summary:-성공}"
 else
