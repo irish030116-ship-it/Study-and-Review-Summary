@@ -94,6 +94,7 @@ jobs:
           name: e2e-app
           path: e2e-app
       - run: .github/scripts/run.sh --show "환경 (${{ matrix.name }})" pwsh -NoProfile -File .github/scripts/prepare-e2e.ps1
+      - run: .github/scripts/run.sh --show "알림 영역 (${{ matrix.name }})" powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/tray-probe.ps1
       - run: .github/scripts/run.sh "실제 앱 (${{ matrix.name }})" npm run e2e
 
   installer:
