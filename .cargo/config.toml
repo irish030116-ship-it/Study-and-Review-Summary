@@ -2,6 +2,11 @@
 # whisper.cpp(ggml)는 기본값으로 "빌드한 PC"의 CPU 명령어(AVX-512 등)를 그대로 쓴다.
 # CI에서 만든 설치 파일이 다른 PC에서 강제 종료되지 않도록 AVX2 기준으로 고정한다.
 GGML_NATIVE = "OFF"
+# Visual Studio로 배포용 빌드를 만들면 cmake 크레이트가 최적화 옵션(/O2)을 빼 버려서, 3초짜리 말을 알아듣는 데
+# 1분 넘게 걸린다. 그래서 GCC와 Visual Studio가 모두 알아듣는 표기로 직접 적는다. 이 파일을 바꿨으면
+# `cargo clean -p whisper-rs-sys`를 해야 반영된다.
+CMAKE_C_FLAGS_RELEASE = "-O2 -DNDEBUG"
+CMAKE_CXX_FLAGS_RELEASE = "-O2 -DNDEBUG"
 
 # Rust 타입에서 TypeScript 타입을 만들어 두는 위치(cargo test 때 갱신된다).
 TS_RS_EXPORT_DIR = { value = "src/shared/generated", relative = true }

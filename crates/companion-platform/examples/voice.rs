@@ -1,7 +1,7 @@
 //! 이 PC의 한국어 목소리로 말하고, 그 소리를 Whisper가 제대로 알아듣는지 확인한다. 마이크는 쓰지 않는다.
 //!
 //! ```sh
-//! cargo run --release -p companion-platform --example voice -- small target/models
+//! cargo run --release -p companion-platform --features local-whisper --example voice -- small target/models
 //! ```
 //!
 //! 첫째는 모델 이름(`base`, `small`, `large-v3-turbo-q5_0`), 둘째는 모델을 둘 폴더다.

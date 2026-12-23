@@ -43,6 +43,8 @@ jobs:
           cache: npm
       - uses: Swatinem/rust-cache@v2
         with:
+          # 빌드 설정을 바꿔도 cargo는 whisper.cpp를 다시 빌드하지 않아서, 컴파일해 둔 것을 쓰지 않게 한다.
+          key: ${{ hashFiles('.cargo/config.toml') }}
           # 테스트가 실패해도 다음 실행이 빨라지게 컴파일한 것을 남긴다.
           cache-on-failure: true
       - run: rustup component add clippy
@@ -107,9 +109,11 @@ jobs:
           cache: npm
       - uses: Swatinem/rust-cache@v2
         with:
+          key: ${{ hashFiles('.cargo/config.toml') }}
           cache-on-failure: true
       - run: npm ci
       - run: .github/scripts/run.sh "설치 파일 만들기" npx tauri build
+      - run: .github/scripts/run.sh --show "음성 인식기 빌드 옵션" .github/scripts/whisper-flags.sh
       - run: .github/scripts/run.sh --show "설치하고 켜고 지우기" pwsh -NoProfile -File .github/scripts/try-installer.ps1
       - uses: actions/upload-artifact@v7
         with:

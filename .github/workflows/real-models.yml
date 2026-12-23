@@ -42,9 +42,14 @@ jobs:
       - name: Ollama 설치
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
-          timeout 60 sh -c 'until curl -sf http://localhost:11434/api/version; do sleep 1; done'
+          timeout 180 sh -c 'until curl -sf http://localhost:11434/api/version; do sleep 1; done'
       - run: .github/scripts/run.sh "모델 받기" ollama pull '${{ matrix.model }}'
-      - run: .github/scripts/run.sh --show "대화 ${{ matrix.model }}" target/debug/examples/chat http://localhost:11434/v1 '${{ matrix.model }}'
+      # 할 때마다 다르게 말하므로 두 번 해 본다.
+      - name: 대화
+        run: |
+          for round in 1 2; do
+            .github/scripts/run.sh --show "대화 ${{ matrix.model }} $round" target/debug/examples/chat http://localhost:11434/v1 '${{ matrix.model }}'
+          done
 
   voice:
     name: 음성 (Windows 한국어 음성과 Whisper)
@@ -54,6 +59,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
         with:
+          key: ${{ hashFiles('.cargo/config.toml') }}
           cache-on-failure: true
       # 음성 설치에 25분 넘게 걸려서 빌드와 함께 한다.
       - name: 한국어 음성 설치와 빌드
@@ -65,5 +71,9 @@ jobs:
             }" &
           .github/scripts/run.sh "빌드" cargo build --release -p companion-platform --example voice --features local-whisper
           wait $!
-      - run: .github/scripts/run.sh --show "음성 small" target/release/examples/voice small target/models
-      - run: .github/scripts/run.sh --show "음성 large-v3-turbo-q5_0" target/release/examples/voice large-v3-turbo-q5_0 target/models
+      - run: .github/scripts/run.sh --show "음성 인식기 빌드 옵션" .github/scripts/whisper-flags.sh
+      - name: 말하고 알아듣기
+        run: |
+          for model in base small large-v3-turbo-q5_0; do
+            .github/scripts/run.sh --show "음성 $model" target/release/examples/voice "$model" target/models
+          done

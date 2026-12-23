@@ -104,6 +104,11 @@ impl TurnSink for Printer {
             TurnEvent::Completed { text, emotion, .. } => {
                 let first = self.first_text.lock().ok().and_then(|first| *first);
                 println!("모락: {text}");
+                // 작은 모델은 한국어에 한자나 일본어를 섞을 때가 있다.
+                let foreign: String = text.chars().filter(|letter| is_foreign(*letter)).collect();
+                if !foreign.is_empty() {
+                    println!("  ! 한글과 영어가 아닌 글자: {foreign}");
+                }
                 println!(
                     "  ({:?} {:.1}, 첫 글자 {:.1}초, 전체 {:.1}초)",
                     emotion.expression,
@@ -116,4 +121,9 @@ impl TurnSink for Printer {
             _ => {}
         }
     }
+}
+
+fn is_foreign(letter: char) -> bool {
+    let is_korean = matches!(letter, '가'..='힣' | 'ㄱ'..='ㅣ');
+    letter.is_alphabetic() && !letter.is_ascii() && !is_korean
 }
