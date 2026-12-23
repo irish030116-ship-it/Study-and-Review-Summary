@@ -74,6 +74,22 @@ export function testPointer({ scale: wanted }) {
     assertNear(await settled(), moved, scale - 1);
   });
 
+  test('화면 맨 위에 두어도 누르고 끌 수 있다', { skip }, async () => {
+    const before = await settled();
+    const from = await cheek();
+    // 머리끝이 화면 위쪽 끝에 닿는 자리. 말풍선이 놓일 곳은 화면 밖이다.
+    const up = before.y + 302 * scale;
+    await desktop.drag(from, { x: from.x, y: from.y - up });
+    assertNear(await settled(), { x: before.x, y: before.y - up });
+
+    await desktop.click(await cheek());
+    await app.session.waitForElement('.input-bar');
+    await desktop.press('Escape');
+    await app.session.waitFor('입력칸 닫기', isInputClosed);
+    await desktop.drag(await cheek(), from);
+    assertNear(await settled(), before);
+  });
+
   test('끌고 난 다음에 바로 눌러도 입력칸이 열린다', { skip }, async () => {
     const from = await cheek();
     await desktop.drag(from, { x: from.x + 40, y: from.y });
@@ -84,20 +100,25 @@ export function testPointer({ scale: wanted }) {
     await app.session.waitFor('입력칸 닫기', isInputClosed);
   });
 
-  test('캐릭터 옆으로 뒤에 있는 창이 그대로 비친다', { skip: skip || !WINDOWS }, async () => {
+  test('캐릭터만 보이고 옆으로는 뒤에 있는 창이 그대로 비친다', { skip: skip || !WINDOWS }, async () => {
     const area = await settled();
-    const [clear, face] = [
-      { x: 15 * scale, y: 200 * scale },
-      { x: area.width / 2, y: area.height * 0.7 },
-    ];
-    const before = await desktop.screenshot(area);
+    const { width, height } = area;
     const behind = await desktop.openWindow(area);
     await sleep(500);
-    const now = await desktop.screenshot(area);
-    assert.deepEqual(now(clear), behind.color);
-    // 숨을 쉬느라 조금씩 움직여서 색이 아주 똑같지는 않다.
-    const shift = now(face).map((value, index) => Math.abs(value - before(face)[index]));
-    assert.ok(Math.max(...shift) < 16, JSON.stringify([before(face), now(face)]));
+    const color = await desktop.screenshot(area);
+    // 창의 둘레에 테두리, 그림자, 둥근 모서리도 없어야 한다.
+    const edge = [];
+    for (let x = 0; x < width; x += 1) edge.push({ x, y: 0 }, { x, y: height - 1 });
+    for (let y = 0; y < height; y += 1) edge.push({ x: 0, y }, { x: width - 1, y });
+    const covered = edge.filter((point) => String(color(point)) !== String(behind.color));
+    assert.deepEqual(
+      covered.slice(0, 5).map((point) => [point, color(point)]),
+      [],
+    );
+    // 두 눈 사이. 숨을 쉬느라 조금씩 움직여서 색이 아주 똑같지는 않다.
+    const face = color({ x: width / 2, y: height * 0.7 });
+    const off = face.map((value, index) => Math.abs(value - [255, 244, 234][index]));
+    assert.ok(Math.max(...off) < 16, `얼굴 색이 아니다: ${face}`);
   });
 
   test('투명한 곳을 누르면 뒤에 있는 창이 눌리고, 끄면 막는다', { skip }, async () => {

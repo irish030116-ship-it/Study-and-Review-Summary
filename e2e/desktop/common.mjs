@@ -42,9 +42,9 @@ export class Desktop {
     await this.button('left', 'down');
     // 진짜 마우스는 조금씩 움직이기 시작한다. 처음부터 크게 움직이면 그만큼 덜 따라온다.
     const steps = 10;
-    const start = { x: from.x + Math.sign(to.x - from.x) * 6 * this.scale, y: from.y };
+    const nudged = (axis) => from[axis] + Math.sign(to[axis] - from[axis]) * 6 * this.scale;
     for (let step = 0; step <= steps; step += 1) {
-      const at = (axis) => Math.round(start[axis] + ((to[axis] - start[axis]) * step) / steps);
+      const at = (axis) => Math.round(nudged(axis) + ((to[axis] - nudged(axis)) * step) / steps);
       await this.point(at('x'), at('y'));
       await sleep(20);
     }

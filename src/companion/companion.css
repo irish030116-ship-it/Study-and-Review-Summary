@@ -42,6 +42,13 @@ body,
   position: absolute;
   right: calc(var(--inset-right) + 10px);
   left: calc(var(--inset-left) + 10px);
+  /* 화면 맨 위에서는 비어 있는 자리가 얼굴을 덮는다. 그때도 캐릭터가 눌려야 한다. */
+  pointer-events: none;
+}
+
+.bubble-slot > *,
+.input-slot > * {
+  pointer-events: auto;
 }
 
 .bubble-slot {
