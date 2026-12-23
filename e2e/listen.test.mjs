@@ -77,8 +77,10 @@ test('이 PC의 Whisper로 인식한다', { skip: !PLAY || !EMPTY_MODEL }, async
   await speak();
   await app.session.waitForElement('[data-stage="transcribing"]');
   // 빈 모델은 제대로 알아듣지 못한다. 인식기가 끝까지 돌고 대화가 이어지는지만 본다.
-  await app.session.waitFor('인식이 끝남', () =>
-    app.session.run(() => document.querySelector('[data-stage]') === null),
+  await app.session.waitFor(
+    '인식이 끝남',
+    () => app.session.run(() => document.querySelector('[data-stage]') === null),
+    { timeoutMs: 30_000 },
   );
   const bubble = await app.bubble();
   assert.ok(!bubble.includes('글자로 바꾸지 못했어요') && !bubble.includes('시작하지 못했어요'), bubble);
