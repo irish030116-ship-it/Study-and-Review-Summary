@@ -47,11 +47,11 @@ mod desktop {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, FindWindowW, GA_ROOT, GWL_EXSTYLE,
         GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW, GetSystemMetrics,
-        GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, HWND_BOTTOM,
-        IsWindowVisible, MSG, PostMessageW, RegisterClassW, SM_CXSCREEN, SM_CYSCREEN,
-        SPI_SETLOGICALDPIOVERRIDE, SPIF_UPDATEINIFILE, SW_HIDE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOSIZE, SetCursorPos, SetWindowPos, ShowWindowAsync, SystemParametersInfoW,
-        WINDOW_EX_STYLE, WM_CLOSE, WNDCLASSW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE, WindowFromPoint,
+        GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, HWND_TOPMOST,
+        IsWindowVisible, MSG, RegisterClassW, SM_CXSCREEN, SM_CYSCREEN, SPI_SETLOGICALDPIOVERRIDE,
+        SPIF_UPDATEINIFILE, SW_HIDE, SWP_NOACTIVATE, SWP_NOSIZE, SetCursorPos, SetWindowPos, ShowWindowAsync,
+        SystemParametersInfoW, WINDOW_EX_STYLE, WNDCLASSW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
+        WindowFromPoint,
     };
     use windows::core::{BOOL, HSTRING, PWSTR, w};
 
@@ -79,6 +79,7 @@ mod desktop {
             ("rescale", [steps]) => rescale(steps.parse()?),
             ("window", _) => Ok(window(rest)),
             ("tray", _) => Ok(tray()),
+            ("raise", [process]) => raise(process.parse()?),
             ("describe", _) => describe(),
             ("clear", _) => clear(),
             // SAFETY: 값을 읽기만 한다.
@@ -169,28 +170,64 @@ mod desktop {
         }
     }
 
-    /// 앱의 트레이 아이콘 가운데. 없으면 빈 줄이다. 숨은 아이콘이면 펼치는 단추의 자리가 온다.
+    /// 앱의 트레이 아이콘 가운데. 숨은 아이콘이면 펼치는 단추의 자리다. 아이콘이 없으면 빈 줄이다.
     fn tray() -> String {
-        // Tauri의 `tray-icon`은 아이콘마다 이 종류의 안 보이는 창을 만들고, 번호를 1부터 매긴다.
         // SAFETY: 값을 읽기만 한다.
-        let area = unsafe {
-            FindWindowW(w!("tray_icon_app"), None).and_then(|window| {
-                Shell_NotifyIconGetRect(&NOTIFYICONIDENTIFIER {
-                    cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
-                    hWnd: window,
-                    uID: 1,
-                    ..Default::default()
-                })
-            })
+        let Ok(window) = (unsafe { FindWindowW(w!("tray_icon_app"), None) }) else {
+            return String::new();
         };
-        area.map(|area| {
-            format!(
-                "{} {}",
-                i32::midpoint(area.left, area.right),
-                i32::midpoint(area.top, area.bottom)
-            )
-        })
-        .unwrap_or_default()
+        // `tray-icon`은 아이콘마다 이 종류의 안 보이는 창을 만든다. 번호는 1부터 매기지만 건너뛰는 것도 있다.
+        let area = (1..10).find_map(|id| {
+            let icon = NOTIFYICONIDENTIFIER {
+                cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
+                hWnd: window,
+                uID: id,
+                ..Default::default()
+            };
+            // SAFETY: `icon`은 호출이 끝날 때까지 살아 있고, 크기를 함께 적었다.
+            unsafe { Shell_NotifyIconGetRect(&raw const icon) }.ok()
+        });
+        area.map(center).unwrap_or_default()
+    }
+
+    fn center(area: RECT) -> String {
+        let (x, y) = (
+            i32::midpoint(area.left, area.right),
+            i32::midpoint(area.top, area.bottom),
+        );
+        format!("{x} {y}")
+    }
+
+    /// 프로그램의 창을 화면 왼쪽 위에, 다른 창보다 앞에 두고 제목 표시줄의 자리를 알려 준다. 아직 창이 없으면
+    /// 빈 줄이다.
+    ///
+    /// 맨 앞에 있지 않은 프로그램은 다른 창을 활성화하지 못해서, 보이게만 하고 누르는 것은 마우스로 한다.
+    fn raise(process: u32) -> Answer {
+        let Some(window) = visible()?.into_iter().find(|it| process_of(*it) == process) else {
+            return Ok(String::new());
+        };
+        // SAFETY: 창의 자리와 순서만 바꾼다.
+        unsafe {
+            SetWindowPos(
+                window,
+                Some(HWND_TOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOACTIVATE,
+            )?
+        };
+        let mut title_bar = area_of(window);
+        title_bar.bottom = title_bar.top + 30;
+        Ok(center(title_bar))
+    }
+
+    fn process_of(window: HWND) -> u32 {
+        let mut process = 0;
+        // SAFETY: 값을 읽기만 한다. 창이 그사이 닫혔으면 0으로 남는다.
+        unsafe { GetWindowThreadProcessId(window, Some(&raw mut process)) };
+        process
     }
 
     fn is_on_top(window: HWND) -> bool {
@@ -243,26 +280,13 @@ mod desktop {
             let covers = area.left <= 0 && area.top <= 0 && area.right >= width && area.bottom >= height;
             (covers && is_on_top(window)).then_some(window)
         };
-        let hide = |window| {
+        let mut done = Vec::new();
+        // 하나를 치우면 그 아래에 또 있을 수 있다.
+        for _ in 0..5 {
+            let Some(window) = covering() else { break };
+            done.push(format!("숨김: {}", about(window)));
             // SAFETY: 창을 보이지 않게만 한다. 그사이 닫혔으면 아무 일도 없다.
             let _ = unsafe { ShowWindowAsync(window, SW_HIDE) };
-        };
-        let lower = |window| {
-            let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
-            // SAFETY: 창의 순서만 바꾼다. 그사이 닫혔으면 아무 일도 없다.
-            let _ = unsafe { SetWindowPos(window, Some(HWND_BOTTOM), 0, 0, 0, 0, flags) };
-        };
-        let close = |window| {
-            // SAFETY: 닫기 단추를 누른 것과 같은 메시지다.
-            let _ = unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
-        };
-        let ways: [(&str, &dyn Fn(HWND)); 3] =
-            [("숨김", &hide), ("맨 뒤로 보냄", &lower), ("닫으라고 함", &close)];
-        let mut done = Vec::new();
-        for (name, act) in ways {
-            let Some(window) = covering() else { break };
-            done.push(format!("{name}: {}", about(window)));
-            act(window);
             std::thread::sleep(Duration::from_secs(1));
         }
         Ok(json!(done).to_string())
@@ -304,12 +328,12 @@ mod desktop {
     /// 창의 제목, 종류, 프로그램, 자리와 크기.
     fn about(window: HWND) -> String {
         let (mut title, mut class, mut program) = ([0; 64], [0; 64], [0; 260]);
-        let (mut process, mut length) = (0, program.len() as u32);
+        let mut length = program.len() as u32;
         let area = area_of(window);
         // SAFETY: 값을 읽기만 한다. 연 핸들은 바로 닫는다. 읽지 못한 값은 빈 채로 둔다.
         let (title_length, class_length) = unsafe {
-            GetWindowThreadProcessId(window, Some(&raw mut process));
-            if let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process) {
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_of(window));
+            if let Ok(handle) = process {
                 let path = PWSTR(program.as_mut_ptr());
                 let _ = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, path, &raw mut length);
                 let _ = CloseHandle(handle);

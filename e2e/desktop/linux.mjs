@@ -83,10 +83,15 @@ export class LinuxDesktop extends Desktop {
     return this.window('xmessage');
   }
 
-  /** 창을 맨 앞으로 가져오고 마우스를 조금 움직인다. */
-  async use({ id }) {
-    await this.#xdotool('windowactivate', '--sync', id);
-    await this.#xdotool('mousemove_relative', 1, 0);
+  async openApp() {
+    const { id } = await this.openWindow({ x: 0, y: 0, width: 200, height: 100 });
+    return {
+      name: /xmessage/i,
+      use: async () => {
+        await this.#xdotool('windowactivate', '--sync', id);
+        await this.#xdotool('mousemove_relative', 1, 0);
+      },
+    };
   }
 
   /** 화면의 절반을 모니터 한 대로 만든다. 왼쪽(`left`)이 주 모니터다. */

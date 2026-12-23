@@ -20,6 +20,7 @@ export function cannotUse({ scale }) {
 export class WindowsDesktop extends Desktop {
   #tool;
   #answers;
+  #apps = [];
 
   static async start() {
     const desktop = new WindowsDesktop();
@@ -41,7 +42,7 @@ export class WindowsDesktop extends Desktop {
   }
 
   close() {
-    this.#tool.kill();
+    for (const process of [...this.#apps, this.#tool]) process.kill();
   }
 
   async #ask(...command) {
@@ -60,12 +61,33 @@ export class WindowsDesktop extends Desktop {
 
   /** 앱의 트레이 아이콘을 누른다. 숨은 아이콘이면 먼저 펼치는 단추를 누르고, 펼쳐진 자리를 다시 누른다. */
   async clickTray() {
-    const where = async () => (await this.#ask('tray')).split(' ').map(Number);
-    const [x, y] = await where();
-    await this.click({ x, y });
+    const icon = () => this.#spot('tray');
+    const first = await icon();
+    await this.click(first);
     await sleep(700);
-    const [nextX, nextY] = await where();
-    if (nextX !== x || nextY !== y) await this.click({ x: nextX, y: nextY });
+    const then = await icon();
+    if (then.x !== first.x || then.y !== first.y) await this.click(then);
+  }
+
+  async openApp() {
+    const app = spawn('charmap.exe', { stdio: 'ignore' });
+    this.#apps.push(app);
+    return {
+      // 실행 파일의 설명이라 언어마다 다르다.
+      name: /character map|문자표/i,
+      use: async () => this.click(await this.#spot('raise', app.pid)),
+    };
+  }
+
+  /** 도구가 알려 주는 자리. 아직 없으면 나올 때까지 기다린다. */
+  async #spot(...command) {
+    for (let tries = 0; tries < 50; tries += 1) {
+      const answer = await this.#ask(...command);
+      const [x, y] = answer.split(' ').map(Number);
+      if (answer) return { x, y };
+      await sleep(200);
+    }
+    throw new Error(`화면에 없다: ${command.join(' ')}`);
   }
 
   async window(title) {

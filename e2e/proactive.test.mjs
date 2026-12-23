@@ -2,25 +2,28 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { TestApp } from './app.mjs';
+import { cannotUseDesktop, startDesktop } from './desktop/index.mjs';
 import { startMockServer } from './mock-openai-server.mjs';
-import { cannotUseOtherApp, openOtherApp } from './other-app.mjs';
 
-const skip = cannotUseOtherApp();
+const skip = cannotUseDesktop();
 
 let app;
+let desktop;
 let other;
 let server;
 
 before(async () => {
   if (skip) return;
   server = await startMockServer();
-  other = await openOtherApp();
+  // 함께 도는 다른 테스트의 창이 앞으로 나오지 않게 화면을 따로 쓴다.
+  desktop = await startDesktop();
+  other = await desktop.openApp();
   // 1초를 1분으로 센다.
-  app = await TestApp.launch({ COMPANION_CLOCK_SPEED: '60', ...other.env });
+  app = await TestApp.launch({ COMPANION_CLOCK_SPEED: '60', ...desktop.env });
 });
 after(async () => {
   await app?.close();
-  other?.close();
+  desktop?.close();
   await server?.close();
 });
 
@@ -29,7 +32,7 @@ const status = () => app.session.run(() => window.__TAURI_INTERNALS__.invoke('pr
 
 test('꺼 두면 어떤 앱을 쓰는지 확인하지 않는다', { skip }, async () => {
   await app.configure({ proactive: { enabled: false } });
-  await other.focus();
+  await other.use();
   await sleep(1000);
   assert.deepEqual((await status()).apps, []);
 });
@@ -45,7 +48,7 @@ test('같은 앱을 오래 쓰면 한 번 말을 걸고 쿨다운 동안 조용�
     },
   });
   await app.character();
-  await other.focus();
+  await other.use();
   const first = await app.session.waitFor('먼저 거는 말', app.bubble);
   const spokenAt = performance.now();
   assert.equal(timesSpoken(), 1);
@@ -56,7 +59,7 @@ test('같은 앱을 오래 쓰면 한 번 말을 걸고 쿨다운 동안 조용�
     apps.some(({ name, seconds }) => other.name.test(name) && seconds >= 60),
     JSON.stringify(apps),
   );
-  await other.focus();
+  await other.use();
 
   // 쿨다운이 끝난 다음에야 다시 말을 걸고, 같은 말을 되풀이하지 않는다.
   await app.session.waitFor('두 번째 말', () => timesSpoken() === 2, { timeoutMs: 15_000 });

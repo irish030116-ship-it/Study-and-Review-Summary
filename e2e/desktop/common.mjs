@@ -7,6 +7,8 @@
  * - `window(제목)`: 보이는 창의 `{ id, x, y, width, height, onTop }`. 없으면 `null`
  * - `frontWindow()`: 맨 앞에 있는 창의 번호
  * - `openWindow({ x, y, width, height })`: 뒤에 놓아둘 다른 창
+ * - `openApp()`: 캐릭터 말고 쓰고 있을 다른 앱. `name`은 앱 감지에 나올 이름이고, `use()`는 맨 앞으로 가져와서
+ *   입력을 한 번 만든다. 입력이 오래 없으면 자리를 비운 것으로 본다.
  */
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
