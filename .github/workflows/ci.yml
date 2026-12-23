@@ -93,6 +93,10 @@ jobs:
         with:
           name: e2e-app
           path: e2e-app
+      # 이 컴퓨터에는 소리 장치가 없다. 재생한 소리가 마이크로 들어오는 가상 장치(VB-CABLE)를 넣는다.
+      # 다른 곳에서 내려받는 드라이버라서, 넣지 못하면 마이크 테스트만 건너뛴다.
+      - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a
+        continue-on-error: true
       - run: .github/scripts/run.sh --show "환경 (${{ matrix.name }})" pwsh -NoProfile -File .github/scripts/prepare-e2e.ps1
       - run: .github/scripts/run.sh "실제 앱 (${{ matrix.name }})" npm run e2e
 

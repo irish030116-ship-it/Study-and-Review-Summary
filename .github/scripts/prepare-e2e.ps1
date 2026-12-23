@@ -1,4 +1,4 @@
-# 실제 앱 테스트를 돌릴 컴퓨터를 살펴보고, 앱이 쓰는 WebView2에 맞는 Edge WebDriver를 준비한다.
+# 실제 앱 테스트를 돌릴 컴퓨터를 살펴보고, 앱이 쓰는 WebView2에 맞는 Edge WebDriver와 마이크를 준비한다.
 #
 # CI 이미지에 들어 있는 드라이버는 Edge 브라우저에 맞춘 것이다. WebView2의 주 버전이 다르면 테스트를
 # 시작하지 못하므로, 그때는 Microsoft가 배포하는 같은 버전의 드라이버를 내려받는다.
@@ -35,3 +35,15 @@ if (([version]$version).Major -ne ([version]$webview).Major) {
   "내려받은 드라이버를 쓴다: $url"
 }
 "NATIVE_DRIVER=$driver" >> $env:GITHUB_ENV
+
+$sound = Get-CimInstance Win32_SoundDevice | Where-Object Status -eq 'OK'
+if ($sound) {
+  "소리 장치: $($sound.Name -join ', ')"
+  $model = Join-Path $env:RUNNER_TEMP 'for-tests-ggml-tiny.bin'
+  $url = 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.8.3/models/for-tests-ggml-tiny.bin'
+  Invoke-WebRequest $url -OutFile $model
+  "E2E_WHISPER_MODEL=$model" >> $env:GITHUB_ENV
+  'E2E_MIC_PLAYER=pwsh -NoProfile -File .github/scripts/play.ps1' >> $env:GITHUB_ENV
+} else {
+  '소리 장치가 없다. 마이크 테스트는 건너뛴다.'
+}
