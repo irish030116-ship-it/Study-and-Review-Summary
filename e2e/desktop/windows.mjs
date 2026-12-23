@@ -59,6 +59,9 @@ export class WindowsDesktop extends Desktop {
   frontWindow = () => this.#ask('front');
   describe = async () => JSON.parse(await this.#ask('describe'));
 
+  /** 작업 표시줄에 트레이 아이콘이 나올 자리가 있는지. GitHub의 Windows 11에는 없다. */
+  hasTray = async () => (await this.#ask('has-tray')) === 'true';
+
   /** 앱의 트레이 아이콘을 누른다. 숨은 아이콘이면 먼저 펼치는 단추를 누르고, 펼쳐진 자리를 다시 누른다. */
   async clickTray() {
     const icon = () => this.#spot('tray');
@@ -108,6 +111,8 @@ export class WindowsDesktop extends Desktop {
     await this.#ask('open', x, y, width, height);
     return { ...(await this.window('behind')), color: [20, 160, 80] };
   }
+
+  closeWindow = ({ id }) => this.#ask('close', id);
 
   /** 화면에 보이는 그대로 가져온다. 돌려주는 함수에 자리를 주면 그 점의 빨강, 초록, 파랑을 알려 준다. */
   async screenshot({ x, y, width, height }) {

@@ -243,7 +243,8 @@ export function testPointer({ scale: wanted }) {
     await desktop.press(...(WINDOWS ? down : ['Home', ...down.slice(1)]), 'Return');
   }
 
-  test('숨긴 캐릭터를 트레이 아이콘으로 다시 부른다', { skip: skip || !WINDOWS }, async () => {
+  test('숨긴 캐릭터를 트레이 아이콘으로 다시 부른다', { skip: skip || !WINDOWS }, async (context) => {
+    if (!(await desktop.hasTray())) return context.skip('이 Windows의 작업 표시줄에는 알림 영역이 없다');
     const before = await settled();
     await pick(5);
     await app.session.waitFor('숨기기', async () => (await characterWindow()) === null);

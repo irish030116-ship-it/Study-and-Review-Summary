@@ -70,6 +70,28 @@ test('같은 앱을 오래 쓰면 한 번 말을 걸고 쿨다운 동안 조용�
   assert.notEqual(second, first);
 });
 
+const windowsOnly = skip || (process.platform !== 'win32' && '전체 화면인지는 Windows에서만 본다');
+
+test('전체 화면으로 쓰는 앱에는 말을 걸지 않는다', { skip: windowsOnly }, async () => {
+  const spoken = timesSpoken();
+  // 다른 앱은 왼쪽 위에, 캐릭터는 오른쪽 아래에 있어서 비켜 누른다.
+  const spot = { x: desktop.size.width - 300, y: 200 };
+  const fullScreen = await desktop.openWindow({ x: 0, y: 0, ...desktop.size });
+  await desktop.click(spot);
+  await app.configure({ proactive: { customCooldownMinutes: 1 } });
+  await sleep(5_000);
+  const [used] = (await status()).apps.filter(({ active }) => active);
+  assert.ok(used?.seconds >= 180, JSON.stringify(used));
+  assert.equal(timesSpoken(), spoken);
+
+  // 같은 앱의 작은 창으로 돌아오면 바로 말을 건다.
+  await desktop.closeWindow(fullScreen);
+  await app.session.waitFor('창 닫기', async () => (await desktop.window('behind')) === null);
+  await desktop.openWindow({ x: spot.x - 100, y: spot.y - 100, width: 200, height: 200 });
+  await desktop.click(spot);
+  await app.session.waitFor('작은 창에서 거는 말', () => timesSpoken() === spoken + 1);
+});
+
 test('설정에서 미리 볼 수 있다', { skip }, async () => {
   await app.configure({ proactive: { enabled: true, frequency: 'rare' } });
   const spoken = timesSpoken();

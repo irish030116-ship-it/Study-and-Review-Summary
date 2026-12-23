@@ -45,13 +45,13 @@ mod desktop {
     };
     use windows::Win32::UI::Shell::{NOTIFYICONIDENTIFIER, Shell_NotifyIconGetRect};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, FindWindowW, GA_ROOT, GWL_EXSTYLE,
-        GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW, GetSystemMetrics,
-        GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, HWND_TOPMOST,
-        IsWindowVisible, MSG, RegisterClassW, SM_CXSCREEN, SM_CYSCREEN, SPI_SETLOGICALDPIOVERRIDE,
-        SPIF_UPDATEINIFILE, SW_HIDE, SWP_NOACTIVATE, SWP_NOSIZE, SetCursorPos, SetWindowPos, ShowWindowAsync,
-        SystemParametersInfoW, WINDOW_EX_STYLE, WNDCLASSW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
-        WindowFromPoint,
+        CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, FindWindowExW, FindWindowW, GA_ROOT,
+        GWL_EXSTYLE, GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW,
+        GetSystemMetrics, GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+        HWND_TOPMOST, IsWindowVisible, MSG, PostMessageW, RegisterClassW, SM_CXSCREEN, SM_CYSCREEN,
+        SPI_SETLOGICALDPIOVERRIDE, SPIF_UPDATEINIFILE, SW_HIDE, SWP_NOACTIVATE, SWP_NOSIZE, SetCursorPos,
+        SetWindowPos, ShowWindowAsync, SystemParametersInfoW, WINDOW_EX_STYLE, WM_CLOSE, WNDCLASSW,
+        WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE, WindowFromPoint,
     };
     use windows::core::{BOOL, HSTRING, PWSTR, w};
 
@@ -78,6 +78,7 @@ mod desktop {
             ("resolution", [width, height]) => resolution(width.parse()?, height.parse()?),
             ("rescale", [steps]) => rescale(steps.parse()?),
             ("window", _) => Ok(window(rest)),
+            ("has-tray", _) => Ok(has_tray().to_string()),
             ("tray", _) => Ok(tray()),
             ("raise", [process]) => raise(process.parse()?),
             ("describe", _) => describe(),
@@ -85,6 +86,7 @@ mod desktop {
             // SAFETY: 값을 읽기만 한다.
             ("front", _) => Ok(id(unsafe { GetForegroundWindow() })),
             ("open", [x, y, width, height]) => open(x.parse()?, y.parse()?, width.parse()?, height.parse()?),
+            ("close", [window]) => close(window.parse()?),
             ("point", [x, y]) => {
                 // SAFETY: 포인터를 옮기기만 한다.
                 unsafe { SetCursorPos(x.parse()?, y.parse()?)? };
@@ -168,6 +170,16 @@ mod desktop {
                 is_on_top(window)
             )
         }
+    }
+
+    /// 작업 표시줄에 알림 영역이 있는지. 처음 켰을 때의 설정을 마치지 않은 Windows에서는 작업 표시줄이 비어 있다.
+    fn has_tray() -> bool {
+        // SAFETY: 창을 찾기만 한다.
+        let area = unsafe {
+            FindWindowW(w!("Shell_TrayWnd"), None)
+                .and_then(|taskbar| FindWindowExW(Some(taskbar), None, w!("TrayNotifyWnd"), None))
+        };
+        area.is_ok()
     }
 
     /// 앱의 트레이 아이콘 가운데. 숨은 아이콘이면 펼치는 단추의 자리다. 아이콘이 없으면 빈 줄이다.
@@ -401,6 +413,12 @@ mod desktop {
             }
         });
         Ok(receiver.recv()??)
+    }
+
+    fn close(window: isize) -> Answer {
+        // SAFETY: 닫아 달라고 부탁만 한다. 그사이 닫혔으면 오류가 난다.
+        unsafe { PostMessageW(Some(HWND(window as *mut c_void)), WM_CLOSE, WPARAM(0), LPARAM(0))? };
+        Ok(String::new())
     }
 
     /// `0x00BBGGRR`
