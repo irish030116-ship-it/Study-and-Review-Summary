@@ -3,7 +3,7 @@ import type { LlmProviderKind } from "./LlmProviderKind";
 
 export type LlmSettings = { provider: LlmProviderKind, baseUrl: string, model: string, 
 /**
- * `None`이면 모델 기본값. 온도 조절을 받지 않는 모델도 있어서 기본은 보내지 않는다.
+ * `None`이면 이 PC나 같은 네트워크의 모델에는 앱이 고른 값을 쓰고, 클라우드 모델에는 보내지 않는다.
  */
 temperature: number | null, 
 /**

@@ -13,7 +13,7 @@ use tokio::time::timeout;
 
 use super::sse::SseParser;
 use super::{ChatMessage, ChatRequest, DeltaHandler, LlmProvider};
-use crate::endpoint::Endpoint;
+use crate::endpoint::{Endpoint, EndpointLocality};
 use crate::error::{AppError, ErrorCode, Result};
 use crate::http::{HttpClients, describe};
 use crate::secrets::Secret;
@@ -23,6 +23,8 @@ const FIRST_RESPONSE_TIMEOUT: Duration = Duration::from_secs(120);
 /// 글자가 나오다가 멈춘 경우.
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 const MODEL_LIST_TIMEOUT: Duration = Duration::from_secs(10);
+/// 로컬 서버에 보내는 온도. 작은 모델은 이보다 높으면 엉뚱한 낱말을 고를 때가 있다.
+const LOCAL_TEMPERATURE: f32 = 0.7;
 
 pub struct OpenAiCompatible {
     http: HttpClients,
@@ -97,7 +99,10 @@ impl OpenAiCompatible {
             "messages": messages,
             "stream": true,
         });
-        if let (true, Some(temperature)) = (options.temperature, request.temperature) {
+        if options.tuned {
+            body["presence_penalty"] = json!(0);
+        }
+        if let Some(temperature) = options.temperature(request) {
             // f32를 그대로 넣으면 0.7이 0.699999988로 전송된다.
             body["temperature"] = json!((f64::from(temperature) * 100.0).round() / 100.0);
         }
@@ -279,6 +284,11 @@ impl Reasoning {
 struct Options {
     token_limit: TokenLimit,
     temperature: bool,
+    /// 모델에 딸린 기본값 대신 앱이 고른 값을 보낸다.
+    ///
+    /// Ollama의 qwen3.5는 온도 1에 반복 억제(presence penalty) 1.5가 기본값이라서 한국어에 한자가 섞인다.
+    /// 클라우드 모델은 제공자가 맞춰 둔 값이 있고 바꾸지 못하는 것도 있어서 그대로 둔다.
+    tuned: bool,
     reasoning: Reasoning,
 }
 
@@ -291,6 +301,7 @@ impl Options {
                 TokenLimit::MaxTokens
             },
             temperature: true,
+            tuned: endpoint.info().locality != EndpointLocality::Internet,
             reasoning: if request.think {
                 Reasoning::ModelDefault
             } else {
@@ -299,14 +310,23 @@ impl Options {
         }
     }
 
+    /// 보낼 온도. 사용자가 정한 값이 먼저다.
+    fn temperature(self, request: &ChatRequest) -> Option<f32> {
+        let chosen = request.temperature.or(self.tuned.then_some(LOCAL_TEMPERATURE));
+        chosen.filter(|_| self.temperature)
+    }
+
     /// 서버가 거절 이유로 든 옵션을 뺀 구성. 더 뺄 것이 없으면 `None`.
     fn without_rejected(self, request: &ChatRequest, body: &str) -> Option<Self> {
         let body = body.to_ascii_lowercase();
-        if self.temperature && request.temperature.is_some() && body.contains("temperature") {
+        if self.temperature(request).is_some() && body.contains("temperature") {
             return Some(Self {
                 temperature: false,
                 ..self
             });
+        }
+        if self.tuned && body.contains("presence_penalty") {
+            return Some(Self { tuned: false, ..self });
         }
         if request.max_output_tokens.is_some()
             && self.token_limit.name().is_some_and(|name| body.contains(name))
@@ -524,8 +544,11 @@ mod tests {
             .and(path("/v1/chat/completions"))
             .respond_with(|request: &Request| {
                 let body: Value = request.body_json().unwrap();
-                if body.get("temperature").is_some() {
-                    return ResponseTemplate::new(400).set_body_string("Unsupported value: 'temperature'");
+                for name in ["temperature", "presence_penalty"] {
+                    if body.get(name).is_some() {
+                        let complaint = format!("Unsupported value: '{name}'");
+                        return ResponseTemplate::new(400).set_body_string(complaint);
+                    }
                 }
                 if body.get("max_tokens").is_some() {
                     return ResponseTemplate::new(400).set_body_string(
@@ -535,7 +558,7 @@ mod tests {
                 assert_eq!(body["max_completion_tokens"], json!(300));
                 sse(&["됐어요"])
             })
-            .expect(3)
+            .expect(4)
             .mount(&server)
             .await;
         let mut request = request("안녕");
@@ -616,16 +639,22 @@ mod tests {
     }
 
     #[test]
-    fn temperature_is_sent_as_written() {
-        let provider = OpenAiCompatible::new(
-            HttpClients::new().unwrap(),
-            Endpoint::parse("http://localhost/v1").unwrap(),
-            "m",
-            None,
-        );
-        let mut request = request("안녕");
-        request.temperature = Some(0.7);
-        let options = Options::first(&provider.endpoint, &request);
-        assert_eq!(provider.body(&request, options)["temperature"].to_string(), "0.7");
+    fn tunes_local_models_but_not_cloud_models() {
+        let sent = |server: &str, temperature: Option<f32>| {
+            let endpoint = Endpoint::parse(server).unwrap();
+            let provider = OpenAiCompatible::new(HttpClients::new().unwrap(), endpoint, "m", None);
+            let mut request = request("안녕");
+            request.temperature = temperature;
+            let body = provider.body(&request, Options::first(&provider.endpoint, &request));
+            // 0.7이 0.699999988로 나가지 않는지도 함께 본다.
+            ["temperature", "presence_penalty"].map(|name| body.get(name).map(Value::to_string))
+        };
+        let text = |value: &str| Some(value.to_owned());
+        for local in ["http://localhost:11434/v1", "http://192.168.0.10:8080/v1"] {
+            assert_eq!(sent(local, None), [text("0.7"), text("0")]);
+            assert_eq!(sent(local, Some(0.3)), [text("0.3"), text("0")]);
+        }
+        assert_eq!(sent("https://api.openai.com/v1", None), [None, None]);
+        assert_eq!(sent("https://api.openai.com/v1", Some(0.7)), [text("0.7"), None]);
     }
 }

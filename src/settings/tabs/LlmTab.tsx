@@ -119,7 +119,7 @@ export function LlmTab({ settings, update }: TabProps) {
               max={2}
               step={0.1}
               optional
-              placeholder="모델 기본값"
+              placeholder="자동"
               hint="높을수록 다양한 말을, 낮을수록 안정적인 말을 해요."
               onCommit={(temperature) => update({ llm: { temperature } })}
             />

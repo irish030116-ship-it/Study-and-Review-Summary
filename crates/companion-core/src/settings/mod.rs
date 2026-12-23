@@ -87,7 +87,7 @@ pub struct LlmSettings {
     pub provider: LlmProviderKind,
     pub base_url: String,
     pub model: String,
-    /// `None`이면 모델 기본값. 온도 조절을 받지 않는 모델도 있어서 기본은 보내지 않는다.
+    /// `None`이면 이 PC나 같은 네트워크의 모델에는 앱이 고른 값을 쓰고, 클라우드 모델에는 보내지 않는다.
     pub temperature: Option<f32>,
     /// `None`이면 제한하지 않는다. 추론 모델은 생각하는 토큰까지 세기 때문에 작게 잡으면 빈 답이 온다.
     pub max_output_tokens: Option<u32>,
