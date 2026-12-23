@@ -7,8 +7,10 @@ $ErrorActionPreference = 'Stop'
 
 $os = Get-CimInstance Win32_OperatingSystem
 "$($os.Caption) $($os.Version), $env:PROCESSOR_ARCHITECTURE"
-# 마우스와 키보드로 조작하려면 로그인한 화면이 있고, 다른 창이 위를 덮지 않아야 한다.
-"세션 $((Get-Process -Id $PID).SessionId), 대화형: $([Environment]::UserInteractive)"
+# CI의 화면은 1024x768이라 배율을 높일 수 없다. 흔히 쓰는 크기로 키운다.
+"화면: $('resolution 1920 1080' | & $env:E2E_DESKTOP_TOOL)"
+# 마우스와 키보드로 조작하려면 다른 창이 위를 덮지 않아야 한다.
+'clear' | & $env:E2E_DESKTOP_TOOL | ConvertFrom-Json
 'describe' | & $env:E2E_DESKTOP_TOOL | ConvertFrom-Json
 
 # WebView2의 버전이 적힌 곳: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution

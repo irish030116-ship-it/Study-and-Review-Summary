@@ -19,18 +19,23 @@ mod desktop {
     use std::fs::File;
     use std::io::{BufWriter, Write, stdin, stdout};
     use std::sync::mpsc;
+    use std::time::Duration;
 
     use companion_core::geometry::Rect;
     use serde_json::json;
     use windows::Win32::Foundation::{COLORREF, CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
     use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
-    use windows::Win32::Graphics::Gdi::CreateSolidBrush;
+    use windows::Win32::Graphics::Gdi::{
+        CDS_TYPE, ChangeDisplaySettingsW, CreateSolidBrush, DEVMODEW, DISP_CHANGE_SUCCESSFUL, DM_PELSHEIGHT,
+        DM_PELSWIDTH, MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint,
+    };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Threading::{
         OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
     };
     use windows::Win32::UI::HiDpi::{
-        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetProcessDpiAwarenessContext,
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForMonitor, MDT_EFFECTIVE_DPI,
+        SetProcessDpiAwarenessContext,
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP,
@@ -42,8 +47,9 @@ mod desktop {
         CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, FindWindowW, GA_ROOT, GWL_EXSTYLE,
         GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW, GetSystemMetrics,
         GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MSG,
-        RegisterClassW, SM_CXSCREEN, SM_CYSCREEN, SetCursorPos, WINDOW_EX_STYLE, WNDCLASSW, WS_EX_TOPMOST,
-        WS_POPUP, WS_VISIBLE, WindowFromPoint,
+        PostMessageW, RegisterClassW, SM_CXSCREEN, SM_CYSCREEN, SPI_SETLOGICALDPIOVERRIDE,
+        SPIF_UPDATEINIFILE, SW_HIDE, SetCursorPos, ShowWindowAsync, SystemParametersInfoW, WINDOW_EX_STYLE,
+        WM_CLOSE, WNDCLASSW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE, WindowFromPoint,
     };
     use windows::core::{BOOL, HSTRING, PWSTR, w};
 
@@ -66,9 +72,12 @@ mod desktop {
         let (command, rest) = line.split_once(' ').unwrap_or((line, ""));
         let words: Vec<&str> = rest.split(' ').collect();
         match (command, words.as_slice()) {
-            ("screen", _) => Ok(screen()),
+            ("screen", _) => screen(),
+            ("resolution", [width, height]) => resolution(width.parse()?, height.parse()?),
+            ("rescale", [steps]) => rescale(steps.parse()?),
             ("window", _) => Ok(window(rest)),
             ("describe", _) => describe(),
+            ("clear", _) => clear(),
             // SAFETY: 값을 읽기만 한다.
             ("front", _) => Ok(id(unsafe { GetForegroundWindow() })),
             ("open", [x, y, width, height]) => open(x.parse()?, y.parse()?, width.parse()?, height.parse()?),
@@ -98,16 +107,41 @@ mod desktop {
     }
 
     /// 주 모니터의 가로, 세로, 배율.
-    fn screen() -> String {
-        // SAFETY: 값을 읽기만 한다.
-        let (width, height, dpi) = unsafe {
-            (
-                GetSystemMetrics(SM_CXSCREEN),
-                GetSystemMetrics(SM_CYSCREEN),
-                GetDpiForSystem(),
-            )
+    fn screen() -> Answer {
+        let (mut dpi, mut same) = (0, 0);
+        // SAFETY: 값을 읽기만 한다. 왼쪽 위가 0,0인 모니터가 주 모니터다.
+        let (width, height) = unsafe {
+            let monitor = MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY);
+            GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &raw mut dpi, &raw mut same)?;
+            (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN))
         };
-        format!("{width} {height} {}", f64::from(dpi) / 96.0)
+        Ok(format!("{width} {height} {}", f64::from(dpi) / 96.0))
+    }
+
+    /// 주 모니터의 해상도를 바꾼다. 저장하지 않아서 다시 로그인하면 원래대로 돌아간다.
+    fn resolution(width: u32, height: u32) -> Answer {
+        let mode = DEVMODEW {
+            dmSize: size_of::<DEVMODEW>() as u16,
+            dmFields: DM_PELSWIDTH | DM_PELSHEIGHT,
+            dmPelsWidth: width,
+            dmPelsHeight: height,
+            ..Default::default()
+        };
+        // SAFETY: `mode`는 호출이 끝날 때까지 살아 있고, 크기를 함께 적었다.
+        let result = unsafe { ChangeDisplaySettingsW(Some(&raw const mode), CDS_TYPE(0)) };
+        if result != DISP_CHANGE_SUCCESSFUL {
+            return Err(format!("해상도를 바꾸지 못했다: {}", result.0).into());
+        }
+        screen()
+    }
+
+    /// 주 모니터의 배율을 권장 배율보다 몇 단계 높인다. 권장 배율이 100%일 때 2단계면 150%다.
+    ///
+    /// 공식 문서에 쓰지 말라고 적힌 값이지만, 다시 로그인하지 않고 바꾸는 다른 방법이 없다. 테스트에서만 쓴다.
+    fn rescale(steps: u32) -> Answer {
+        // SAFETY: 이 값은 숫자 하나만 받는다.
+        unsafe { SystemParametersInfoW(SPI_SETLOGICALDPIOVERRIDE, steps, None, SPIF_UPDATEINIFILE)? };
+        screen()
     }
 
     /// 보이는 창의 번호, 자리, 크기, 항상 위인지. 없으면 빈 줄이다.
@@ -141,11 +175,9 @@ mod desktop {
     /// 지금 화면이 어떤지 사람이 읽을 문장들로 알려 준다(JSON 배열). 테스트가 실패한 까닭을 찾을 때 쓴다.
     fn describe() -> Answer {
         let mut pointer = POINT::default();
-        let mut windows: Vec<HWND> = Vec::new();
-        // SAFETY: 값을 읽기만 한다. `windows`는 창을 다 셀 때까지 살아 있다.
+        // SAFETY: 값을 읽기만 한다.
         let (under, front) = unsafe {
             GetCursorPos(&raw mut pointer)?;
-            EnumWindows(Some(collect), LPARAM(&raw mut windows as isize))?;
             (
                 GetAncestor(WindowFromPoint(pointer), GA_ROOT),
                 GetForegroundWindow(),
@@ -156,7 +188,7 @@ mod desktop {
             format!("맨 앞: {}", about(front)),
         ];
         lines.extend(
-            windows
+            visible()?
                 .into_iter()
                 .take(12)
                 .map(|window| format!("창: {}", about(window))),
@@ -164,11 +196,62 @@ mod desktop {
         Ok(json!(lines).to_string())
     }
 
-    /// 위에 있는 창부터 하나씩 온다. 화면에 실제로 보이는 창만 모은다.
-    extern "system" fn collect(window: HWND, windows: LPARAM) -> BOOL {
+    /// 항상 위에 있으면서 화면 전체를 덮은 창을 치우고, 어떻게 했는지 알려 준다(JSON 배열).
+    ///
+    /// CI의 Windows 11에는 처음 켰을 때의 설정 화면이 이렇게 떠 있어서 클릭이 모두 그리로 간다.
+    fn clear() -> Answer {
+        let covering = || -> Result<Vec<HWND>, Box<dyn Error>> {
+            // SAFETY: 값을 읽기만 한다.
+            let (width, height) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+            let covers = |window: &HWND| {
+                let area = area_of(*window);
+                is_on_top(*window)
+                    && area.left <= 0
+                    && area.top <= 0
+                    && area.right >= width
+                    && area.bottom >= height
+            };
+            Ok(visible()?.into_iter().filter(covers).collect())
+        };
+        let mut done = Vec::new();
+        for window in covering()? {
+            done.push(format!("닫으라고 함: {}", about(window)));
+            // SAFETY: 닫기 단추를 누른 것과 같은 메시지다.
+            unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0))? };
+        }
+        for _ in 0..30 {
+            if covering()?.is_empty() {
+                return Ok(json!(done).to_string());
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        for window in covering()? {
+            done.push(format!("숨김: {}", about(window)));
+            // SAFETY: 창을 보이지 않게만 한다. 이미 닫혔으면 아무 일도 없다.
+            let _ = unsafe { ShowWindowAsync(window, SW_HIDE) };
+        }
+        Ok(json!(done).to_string())
+    }
+
+    /// 화면에 실제로 보이는 창. 위에 있는 것부터 나온다.
+    fn visible() -> Result<Vec<HWND>, Box<dyn Error>> {
+        let mut windows: Vec<HWND> = Vec::new();
+        // SAFETY: `windows`는 창을 다 셀 때까지 살아 있다.
+        unsafe { EnumWindows(Some(collect), LPARAM(&raw mut windows as isize))? };
+        Ok(windows)
+    }
+
+    fn area_of(window: HWND) -> RECT {
         let mut area = RECT::default();
+        // SAFETY: 값을 읽기만 한다. 창이 그사이 닫혔으면 빈 사각형으로 남는다.
+        let _ = unsafe { GetWindowRect(window, &raw mut area) };
+        area
+    }
+
+    extern "system" fn collect(window: HWND, windows: LPARAM) -> BOOL {
+        let area = area_of(window);
         let mut cloaked = 0_u32;
-        // SAFETY: `describe`가 넘긴 목록이고, 창을 세는 동안에는 이 함수만 쓴다. 나머지는 값을 읽기만 한다.
+        // SAFETY: `visible`이 넘긴 목록이고, 창을 세는 동안에는 이 함수만 쓴다. 나머지는 값을 읽기만 한다.
         unsafe {
             let _ = DwmGetWindowAttribute(
                 window,
@@ -176,8 +259,7 @@ mod desktop {
                 (&raw mut cloaked).cast(),
                 size_of::<u32>() as u32,
             );
-            let has_area = GetWindowRect(window, &raw mut area).is_ok() && area.right > area.left;
-            if IsWindowVisible(window).as_bool() && cloaked == 0 && has_area {
+            if IsWindowVisible(window).as_bool() && cloaked == 0 && area.right > area.left {
                 (*(windows.0 as *mut Vec<HWND>)).push(window);
             }
         }
@@ -188,10 +270,9 @@ mod desktop {
     fn about(window: HWND) -> String {
         let (mut title, mut class, mut program) = ([0; 64], [0; 64], [0; 260]);
         let (mut process, mut length) = (0, program.len() as u32);
-        let mut area = RECT::default();
+        let area = area_of(window);
         // SAFETY: 값을 읽기만 한다. 연 핸들은 바로 닫는다. 읽지 못한 값은 빈 채로 둔다.
         let (title_length, class_length) = unsafe {
-            let _ = GetWindowRect(window, &raw mut area);
             GetWindowThreadProcessId(window, Some(&raw mut process));
             if let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process) {
                 let path = PWSTR(program.as_mut_ptr());

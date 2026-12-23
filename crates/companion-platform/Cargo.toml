@@ -53,5 +53,9 @@ windows = { version = "0.62", features = [
     "Win32_UI_HiDpi",
 ] }
 
+[[example]]
+name = "voice"
+required-features = ["local-whisper"]
+
 [lints]
 workspace = true

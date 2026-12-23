@@ -81,6 +81,7 @@ jobs:
       E2E_APP: ${{ github.workspace }}\e2e-app\desk-companion.exe
       E2E_DESKTOP_TOOL: ${{ github.workspace }}\e2e-app\desktop.exe
       TAURI_DRIVER: ${{ github.workspace }}\e2e-app\tauri-driver.exe
+      E2E_CHANGE_SCALE: 1
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

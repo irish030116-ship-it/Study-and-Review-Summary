@@ -24,10 +24,19 @@ export class WindowsDesktop extends Desktop {
     const desktop = new WindowsDesktop();
     desktop.#tool = spawn(TOOL, { stdio: ['pipe', 'pipe', 'inherit'] });
     desktop.#answers = createInterface({ input: desktop.#tool.stdout })[Symbol.asyncIterator]();
-    const [width, height, scale] = (await desktop.#ask('screen')).split(' ').map(Number);
-    desktop.size = { width, height };
-    desktop.scale = scale;
+    desktop.#measure(await desktop.#ask('screen'));
     return desktop;
+  }
+
+  #measure(screen) {
+    const [width, height, scale] = screen.split(' ').map(Number);
+    this.size = { width, height };
+    this.scale = scale;
+  }
+
+  /** 화면 배율을 권장 배율보다 몇 단계 높인다(100%, 125%, 150%, 175%, …). 0이면 되돌린다. */
+  async rescale(steps) {
+    this.#measure(await this.#ask('rescale', steps));
   }
 
   close() {

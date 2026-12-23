@@ -106,8 +106,12 @@ export function testPointer({ scale: wanted }) {
   });
 
   test('캐릭터만 보이고 옆으로는 뒤에 있는 창이 그대로 비친다', { skip: skip || !WINDOWS }, async () => {
-    const area = await settled();
-    const { width, height } = area;
+    const window = await settled();
+    // 화면 밖으로 나간 부분은 찍히지 않는다.
+    const [x, y] = [Math.max(window.x, 0), Math.max(window.y, 0)];
+    const width = Math.min(window.x + window.width, desktop.size.width) - x;
+    const height = Math.min(window.y + window.height, desktop.size.height) - y;
+    const area = { x, y, width, height };
     const behind = await desktop.openWindow(area);
     await sleep(500);
     const color = await desktop.screenshot(area);
@@ -121,7 +125,10 @@ export function testPointer({ scale: wanted }) {
       [],
     );
     // 두 눈 사이. 숨을 쉬느라 조금씩 움직여서 색이 아주 똑같지는 않다.
-    const face = color({ x: width / 2, y: height * 0.7 });
+    const face = color({
+      x: window.x + window.width / 2 - x,
+      y: window.y + window.height * 0.7 - y,
+    });
     const off = face.map((value, index) => Math.abs(value - [255, 244, 234][index]));
     assert.ok(Math.max(...off) < 16, `얼굴 색이 아니다: ${face}`);
   });
@@ -176,6 +183,40 @@ export function testPointer({ scale: wanted }) {
     await app.session.waitFor('입력칸 닫기', isInputClosed);
   });
 
+  // 화면 설정을 바꾸기 때문에 시켰을 때만 돌린다.
+  const keepScale = !(WINDOWS && process.env.E2E_CHANGE_SCALE) && '화면 배율을 바꾸지 않는다';
+  test('켜 둔 채 배율을 150%로 바꿔도 크기와 누르는 자리가 맞는다', { skip: skip || keepScale }, async () => {
+    const before = await settled();
+    const useScale = async (steps) => {
+      await desktop.rescale(steps);
+      scale = desktop.scale;
+    };
+    await useScale(2);
+    try {
+      assert.equal(scale, 1.5);
+      await app.session.waitFor('선명하게 다시 그리기', () =>
+        app.session.run((wanted) => window.devicePixelRatio === wanted, scale),
+      );
+      const grown = await settled();
+      assert.equal(grown.width, Math.round(before.width * scale));
+      assert.equal(grown.height, Math.round(before.height * scale));
+      assertNear(feet(grown), feet(before));
+
+      await desktop.click(await cheek());
+      await app.session.waitForElement('.input-bar');
+      await desktop.press('Escape');
+      await app.session.waitFor('입력칸 닫기', isInputClosed);
+      const from = await cheek();
+      await desktop.drag(from, { x: from.x - 100, y: from.y - 50 });
+      assertNear(await settled(), { x: grown.x - 100, y: grown.y - 50 });
+      await desktop.drag(await cheek(), from);
+    } finally {
+      await useScale(0);
+    }
+    await app.session.waitFor('원래 크기로', async () => (await characterWindow()).width === before.width);
+    assertNear(await settled(), before);
+  });
+
   test('모니터를 빼면 남은 화면으로 옮겨 오고, 다시 꽂으면 돌아간다', { skip: skip || WINDOWS }, async () => {
     await desktop.plugMonitor('left');
     await desktop.plugMonitor('right');
@@ -195,7 +236,9 @@ export function testPointer({ scale: wanted }) {
     const pick = async (order) => {
       await desktop.click(await cheek(), 'right');
       await sleep(400);
-      await desktop.press('Home', ...Array(order - 1).fill('Down'), 'Return');
+      // GTK는 포인터 아래의 항목을 미리 고를 때가 있어서 맨 위로 보낸다. Windows 메뉴에는 Home이 없다.
+      const down = Array(order).fill('Down');
+      await desktop.press(...(WINDOWS ? down : ['Home', ...down.slice(1)]), 'Return');
     };
     assert.ok((await characterWindow()).onTop);
     await pick(3);
