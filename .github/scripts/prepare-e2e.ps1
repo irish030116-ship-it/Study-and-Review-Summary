@@ -39,11 +39,12 @@ if (([version]$version).Major -ne ([version]$webview).Major) {
 $sound = Get-CimInstance Win32_SoundDevice | Where-Object Status -eq 'OK'
 if ($sound) {
   "소리 장치: $($sound.Name -join ', ')"
-  $access = 'Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
-  foreach ($key in "HKLM:\$access", "HKCU:\$access", "HKCU:\$access\NonPackaged") {
-    "$key = $((Get-ItemProperty $key -ErrorAction SilentlyContinue).Value)"
+  # Windows Server는 마이크 접근을 막아 둔다. 설정 > 개인 정보 및 보안 > 마이크에서 허용하는 것과 같다.
+  $access = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
+  foreach ($key in $access, "$access\NonPackaged") {
+    if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null }
+    Set-ItemProperty $key -Name Value -Value Allow
   }
-  Get-Service AudioSrv, AudioEndpointBuilder | ForEach-Object { "$($_.Name): $($_.Status)" }
   $model = Join-Path $env:RUNNER_TEMP 'for-tests-ggml-tiny.bin'
   $url = 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.8.3/models/for-tests-ggml-tiny.bin'
   Invoke-WebRequest $url -OutFile $model
